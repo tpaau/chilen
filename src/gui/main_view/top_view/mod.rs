@@ -89,7 +89,7 @@ fn horizontal_buttons<'a>(
 ) -> Element<'a, event_loop::Message> {
     let menu_surface = Arc::new(menu_surface);
     responsive(move |size| {
-        let (size, spacing) = if size.width < 466.0 {
+        let (button_size, spacing) = if size.width < 466.0 {
             (
                 iced_m3::widget::button::Size::small(),
                 button_group::standard::SPACING_SMALL,
@@ -110,7 +110,7 @@ fn horizontal_buttons<'a>(
                         font: Some(icons::filled()),
                     }),
                 )
-                .size(size)
+                .size(button_size)
                 .on_press(event_loop::Message::MainView(
                     main_view::Message::TopView(top_view::Message::Unwind),
                 )),
@@ -127,7 +127,7 @@ fn horizontal_buttons<'a>(
                         label: "Play".into(),
                     },
                 )
-                .size(size.width(Length::Fill))
+                .size(button_size.width(Length::Fill))
                 .on_press_maybe(message_play.clone()),
                 message_play.is_some(),
             ),
@@ -142,7 +142,7 @@ fn horizontal_buttons<'a>(
                         label: "Shuffle".into(),
                     },
                 )
-                .size(size.width(Length::Fill))
+                .size(button_size.width(Length::Fill))
                 .on_press_maybe(message_shuffle.clone()),
                 message_shuffle.is_some(),
             ),
@@ -156,7 +156,7 @@ fn horizontal_buttons<'a>(
                                 font: Some(icons::filled()),
                             }),
                         )
-                        .size(size)
+                        .size(button_size)
                         .selected(state.main_view.top_view.main_menu_opened)
                         .on_press(event_loop::Message::MainView(main_view::Message::TopView(
                             top_view::Message::OpenMainMenu,
@@ -185,9 +185,10 @@ fn horizontal_buttons<'a>(
 
         standard_button_group(buttons)
             .spacing(spacing)
-            // So that smaller buttons don't get crushed
-            // TODO: Should be dependant on the available space!
-            .expanded_ratio(0.03)
+            // The two large buttons in the center have width `Length::Fill`, which could cause them
+            // to crush neighboring buttons on press for large window widths, resulting in a crash.
+            // This calculation prevents that from happening.
+            .expanded_ratio(100.0 / size.width)
             .into()
     })
     .into()
