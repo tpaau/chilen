@@ -48,42 +48,6 @@ pub enum LoadingState {
     Loaded,
 }
 
-pub struct Chilen {
-    library: Option<Box<MusicLibrary>>,
-    player_state: Option<PlayerState>,
-    pub dialog: Dialog,
-    loading_state: LoadingState,
-    pub theme: Theme,
-    pub settings: Settings,
-    main_view: main_view::State,
-    playback_view: playback_view::State,
-    settings_state: settings::State,
-    host_theme_preference: Mode,
-    persistent: persistent_state::State,
-}
-
-impl Default for Chilen {
-    fn default() -> Self {
-        let mut state = Self {
-            library: None,
-            player_state: None,
-            dialog: Dialog::Loading(None),
-            loading_state: LoadingState::default(),
-            theme: Theme::default(Mode::Light),
-            settings: Settings::default(),
-            main_view: main_view::State::default(),
-            playback_view: playback_view::State::default(),
-            settings_state: settings::State::default(),
-            host_theme_preference: Mode::default(),
-            persistent: persistent_state::State::load().unwrap_or_default(),
-        };
-
-        let settings = Settings::load().unwrap_or_default();
-        state.apply_settings(settings);
-        state
-    }
-}
-
 static WINDOW_MODE: LazyLock<Arc<RwLock<Option<window::Mode>>>> =
     LazyLock::new(|| Arc::new(RwLock::new(None)));
 
@@ -134,7 +98,40 @@ pub fn menu_close<Message>(properties: PressProperties, message: Message) -> Opt
         .then_some(message)
 }
 
+pub struct Chilen {
+    library: Option<Box<MusicLibrary>>,
+    player_state: Option<PlayerState>,
+    pub dialog: Dialog,
+    loading_state: LoadingState,
+    pub theme: Theme,
+    pub settings: Settings,
+    main_view: main_view::State,
+    playback_view: playback_view::State,
+    settings_state: settings::State,
+    host_theme_preference: Mode,
+    persistent: persistent_state::State,
+}
+
 impl Chilen {
+    fn new(settings: Settings) -> Self {
+        let mut state = Self {
+            library: None,
+            player_state: None,
+            dialog: Dialog::Loading(None),
+            loading_state: LoadingState::default(),
+            theme: Theme::default(Mode::Light),
+            settings: Settings::default(),
+            main_view: main_view::State::default(),
+            playback_view: playback_view::State::default(),
+            settings_state: settings::State::default(),
+            host_theme_preference: Mode::default(),
+            persistent: persistent_state::State::load().unwrap_or_default(),
+        };
+
+        state.apply_settings(settings);
+        state
+    }
+
     pub fn save_persistent(&mut self) {
         debug!("Saving app state to disk");
         if let Err(e) = self.persistent.clone().save() {
@@ -186,13 +183,17 @@ impl Chilen {
     }
 }
 
-pub fn start() -> iced::Result {
+pub fn start(settings: Settings) -> iced::Result {
     trace!("Launching GUI");
-    let app = iced::application(Chilen::default, event_loop::update, Chilen::view)
-        .font(icons::FILLED_ICONS_FONT_BYTES)
-        .font(icons::OUTLINED_ICONS_FONT_BYTES)
-        .font(font::BYTES_REGULAR)
-        .font(font::BYTES_BOLD);
+    let app = iced::application(
+        move || Chilen::new(settings.clone()),
+        event_loop::update,
+        Chilen::view,
+    )
+    .font(icons::FILLED_ICONS_FONT_BYTES)
+    .font(icons::OUTLINED_ICONS_FONT_BYTES)
+    .font(font::BYTES_REGULAR)
+    .font(font::BYTES_BOLD);
 
     #[cfg(feature = "cjk-fonts")]
     let app = app.font(font::BYTES_REGULAR_CJK).font(font::BYTES_BOLD_CJK);

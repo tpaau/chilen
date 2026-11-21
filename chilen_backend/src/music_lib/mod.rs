@@ -12,7 +12,7 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use log::{error, trace};
+use log::{error, trace, warn};
 use m3u8_rs::{MediaPlaylist, MediaSegment};
 use serde::{Deserialize, Serialize};
 
@@ -188,18 +188,24 @@ pub(crate) fn set_dirs(
 ) -> Result<(), Error> {
     init_dir(&cache_dir)?;
     init_dir(&data_dir)?;
-    if music_dir.is_dir() {
+    let dir_ok = if music_dir.is_dir() {
         if let Err(e) = music_dir.metadata() {
             error!("Could not read the metadata of {:?}: {e}", music_dir);
-            return Err(Error::PathInaccessible(music_dir));
+            false
+        } else {
+            true
         }
     } else {
         error!("The music library is not a directory or does not exist: {music_dir:?}");
-        return Err(Error::NotADirectory(music_dir));
-    }
+        false
+    };
     *DATA_DIR.write().unwrap() = Some(data_dir);
     *CACHE_DIR.write().unwrap() = Some(cache_dir);
-    *MUSIC_DIR.write().unwrap() = Some(music_dir);
+    if dir_ok {
+        *MUSIC_DIR.write().unwrap() = Some(music_dir);
+    } else {
+        warn!("The music library will be inaccessible");
+    }
 
     trace!("Successfully set paths");
 
@@ -286,7 +292,13 @@ pub fn export_playlist_to_m3u8(name: &str, path: &Path) -> Result<(), Error> {
         Some(pl) => pl,
         None => return Err(Error::UnknownPlaylist(name.to_string())),
     };
-    let music_dir = MUSIC_DIR.read().unwrap().as_ref().unwrap().clone();
+    let music_dir = {
+        match MUSIC_DIR.read().unwrap().clone() {
+            Some(dir) => dir,
+            None => todo!(),
+        }
+    };
+
     let segments = pl
         .tracks
         .iter()

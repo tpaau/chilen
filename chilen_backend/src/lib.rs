@@ -76,6 +76,7 @@ pub enum Event {
     LibraryChanged(Box<MusicLibrary>),
 }
 
+// TODO: Sort this mess of a type
 /// Chilen error type.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Error {
@@ -161,6 +162,10 @@ pub enum Error {
     UnknownTrack {
         hash: u64,
     },
+    /// The filesystem path to the music library is not set.
+    ///
+    /// This can happen if the specified music directory doesn't exist or is unaccessible.
+    LibraryPathUnset,
 }
 
 impl std::error::Error for Error {}
@@ -227,6 +232,7 @@ impl std::fmt::Display for Error {
             Self::UnknownTrack { hash } => {
                 write!(f, "Track with id {hash} does not exist in the library")
             }
+            Self::LibraryPathUnset => write!(f, "The path to the music library is not set"),
         }
     }
 }

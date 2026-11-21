@@ -156,7 +156,10 @@ pub(crate) fn index(config: music_lib::Config) -> Result<Vec<Track>, Error> {
         );
     }
 
-    let music_dir = MUSIC_DIR.read().unwrap().clone().unwrap();
+    let music_dir = match MUSIC_DIR.read().unwrap().clone() {
+        Some(dir) => dir,
+        None => return Err(Error::LibraryPathUnset),
+    };
 
     match music_dir.is_dir() {
         true => {

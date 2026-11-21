@@ -7,11 +7,28 @@ use std::{
 };
 
 use chilen_backend::music_lib::indexer::covers;
+use dirs::home_dir;
 use iced_m3::theme::Mode;
 use log::{debug, error, warn};
 use serde::{Deserialize, Serialize};
 
 use crate::gui::{Chilen, dialog::Dialog, themes::THEMES};
+
+fn audio_dir() -> PathBuf {
+    match dirs::audio_dir() {
+        Some(dir) => dir,
+        None => match home_dir() {
+            Some(mut dir) => {
+                dir.push("Music");
+                dir
+            }
+            None => {
+                error!("Could not get the path to the music directory");
+                PathBuf::default()
+            }
+        },
+    }
+}
 
 static SETTINGS_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
     let mut data_dir = crate::DATA_DIR
@@ -46,6 +63,7 @@ impl From<AppearanceSettings> for StoredAppearanceSettings {
 
 #[derive(Serialize, Deserialize)]
 struct StoredLibrarySettings {
+    library_source: PathBuf,
     value_separators: Vec<String>,
     cover_quality: covers::Quality,
     cover_format: covers::ImageFormat,
@@ -54,6 +72,7 @@ struct StoredLibrarySettings {
 impl From<LibrarySettings> for StoredLibrarySettings {
     fn from(value: LibrarySettings) -> Self {
         Self {
+            library_source: value.library_source,
             value_separators: value.value_separators,
             cover_quality: value.cover_quality,
             cover_format: value.cover_format,
@@ -132,6 +151,10 @@ impl From<StoredAppearanceSettings> for AppearanceSettings {
 
 #[derive(Debug, Clone)]
 pub struct LibrarySettings {
+    /// The path to the music library directory.
+    ///
+    /// This will be changed to a dedicated `LibrarySource` struct in subsequent versions of Chilen.
+    pub library_source: PathBuf,
     /// Value separators used for splitting metadata of library items.
     pub value_separators: Vec<String>,
     pub cover_quality: covers::Quality,
@@ -141,6 +164,7 @@ pub struct LibrarySettings {
 impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
+            library_source: audio_dir(),
             value_separators: vec![",".to_string(), "/".to_string(), ";".to_string()],
             cover_quality: covers::Quality::default(),
             cover_format: covers::ImageFormat::default(),
@@ -151,6 +175,7 @@ impl Default for LibrarySettings {
 impl From<StoredLibrarySettings> for LibrarySettings {
     fn from(value: StoredLibrarySettings) -> Self {
         Self {
+            library_source: value.library_source,
             value_separators: value.value_separators,
             cover_quality: value.cover_quality,
             cover_format: value.cover_format,
