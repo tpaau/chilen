@@ -122,7 +122,7 @@ where
     };
 
     iced_m3::widget::menu(
-        menu::Style::new(&state.theme, state.settings.vibrant_widgets),
+        menu::Style::new(&state.theme, state.settings.appearance.vibrant_widgets),
         vec![first_group, second_group],
     )
 }

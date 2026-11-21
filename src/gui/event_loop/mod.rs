@@ -198,7 +198,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
             }
             Event::SystemThemeChanged(mode) => {
                 state.host_theme_preference = mode.into();
-                if state.settings.theme_auto_mode {
+                if state.settings.appearance.theme_auto_mode {
                     state.theme.mode = mode.into();
                 }
             }

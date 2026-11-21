@@ -205,7 +205,7 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
             } else {
                 track_button::Status::Idle
             },
-            vibrant: state.settings.vibrant_widgets,
+            vibrant: state.settings.appearance.vibrant_widgets,
             menu_opened: state.main_view.button_menu == Some(index),
         }
         .into()

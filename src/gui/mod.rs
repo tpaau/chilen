@@ -147,10 +147,10 @@ impl Chilen {
     fn apply_settings(&mut self, settings: Settings) {
         let theme = THEMES
             .iter()
-            .find(|t| t.name == settings.theme_name)
+            .find(|t| t.name == settings.appearance.theme_name)
             .cloned()
             .unwrap_or(THEMES[0].clone())
-            .into_theme(settings.theme_mode);
+            .into_theme(settings.appearance.theme_mode);
 
         self.settings = settings;
         self.theme = theme;

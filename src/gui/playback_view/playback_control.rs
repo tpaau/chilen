@@ -221,7 +221,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             };
 
             iced_m3::widget::menu(
-                menu::Style::new(&state.theme, state.settings.vibrant_widgets),
+                menu::Style::new(&state.theme, state.settings.appearance.vibrant_widgets),
                 vec![menu::Group::new(items)],
             )
             .into()

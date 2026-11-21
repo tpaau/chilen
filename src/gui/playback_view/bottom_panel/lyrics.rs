@@ -17,7 +17,7 @@ pub(super) fn view<'a>(state: &'a Chilen, lyrics_padding: f32) -> Element<'a, Me
             player_state.player_position,
             &|position| Message::PlaybackView(playback_view::Message::SetPlayerPosition(position)),
             lyrics_padding,
-            state.settings.show_lyrics_errors,
+            state.settings.playback.show_lyrics_errors,
         )
     } else {
         center(

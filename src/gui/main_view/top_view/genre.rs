@@ -233,7 +233,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
                 highlighted: highlighted_artist_name
                     .map(|name| name == artist.name.as_ref())
                     .unwrap_or_default(),
-                vibrant: state.settings.vibrant_widgets,
+                vibrant: state.settings.appearance.vibrant_widgets,
                 menu_opened: state.main_view.button_menu == Some(index + genre.albums.len()),
             }
             .into()
@@ -303,7 +303,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
             } else {
                 track_button::Status::Idle
             },
-            vibrant: state.settings.vibrant_widgets,
+            vibrant: state.settings.appearance.vibrant_widgets,
             menu_opened: state.main_view.button_menu
                 == Some(index + genre.albums.len() + genre.artists.len()),
         }

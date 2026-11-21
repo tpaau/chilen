@@ -3,8 +3,10 @@ use std::{
     io::{ErrorKind, Write},
     path::PathBuf,
     sync::LazyLock,
+    time::Duration,
 };
 
+use chilen_backend::music_lib::indexer::covers;
 use iced_m3::theme::Mode;
 use log::{debug, error, warn};
 use serde::{Deserialize, Serialize};
@@ -24,57 +26,96 @@ static SETTINGS_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
 });
 
 #[derive(Serialize, Deserialize)]
-struct StoredSettings {
+struct StoredAppearanceSettings {
     theme_name: String,
     theme_dark_mode: bool,
     theme_auto_mode: bool,
     vibrant_widgets: bool,
-    value_separator: String,
-    show_lyrics_errors: bool,
 }
 
-impl From<Settings> for StoredSettings {
-    fn from(value: Settings) -> Self {
+impl From<AppearanceSettings> for StoredAppearanceSettings {
+    fn from(value: AppearanceSettings) -> Self {
         Self {
             theme_name: value.theme_name,
             theme_dark_mode: value.theme_mode == Mode::Dark,
             theme_auto_mode: value.theme_auto_mode,
             vibrant_widgets: value.vibrant_widgets,
-            value_separator: value.value_separator,
-            show_lyrics_errors: value.show_lyrics_errors,
         }
     }
 }
 
-// TODO: Appearance: Lyrics highlight mode
-// TODO: Appearance: Playback control song info alignment
+#[derive(Serialize, Deserialize)]
+struct StoredLibrarySettings {
+    value_separators: Vec<String>,
+    cover_quality: covers::Quality,
+    cover_format: covers::ImageFormat,
+}
+
+impl From<LibrarySettings> for StoredLibrarySettings {
+    fn from(value: LibrarySettings) -> Self {
+        Self {
+            value_separators: value.value_separators,
+            cover_quality: value.cover_quality,
+            cover_format: value.cover_format,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredPlaybackSettings {
+    show_lyrics_errors: bool,
+    rewind_threshold: Option<Duration>,
+}
+
+impl From<PlaybackSettings> for StoredPlaybackSettings {
+    fn from(value: PlaybackSettings) -> Self {
+        Self {
+            show_lyrics_errors: value.show_lyrics_errors,
+            rewind_threshold: value.rewind_threshold,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredSettings {
+    value_separator: String,
+    appearance: StoredAppearanceSettings,
+    library: StoredLibrarySettings,
+    playback: StoredPlaybackSettings,
+}
+
+impl From<Settings> for StoredSettings {
+    fn from(value: Settings) -> Self {
+        Self {
+            value_separator: value.value_separator,
+            appearance: value.appearance.into(),
+            library: value.library.into(),
+            playback: value.playback.into(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
-pub struct Settings {
+pub struct AppearanceSettings {
     pub theme_name: String,
     pub theme_mode: Mode,
     pub theme_auto_mode: bool,
     pub vibrant_widgets: bool,
-    pub value_separator: String,
-    /// Whether Chilen should display errors when it detects lyrics are synchronized but malformed.
-    pub show_lyrics_errors: bool,
 }
 
-impl Default for Settings {
+impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
             theme_name: THEMES[0].name.to_string(),
             theme_mode: Mode::default(),
             theme_auto_mode: true,
             vibrant_widgets: false,
-            value_separator: ", ".to_string(),
-            show_lyrics_errors: true,
         }
     }
 }
 
-impl From<StoredSettings> for Settings {
-    // TODO: Fix the theme name if it's invalid
-    fn from(value: StoredSettings) -> Self {
+impl From<StoredAppearanceSettings> for AppearanceSettings {
+    fn from(value: StoredAppearanceSettings) -> Self {
         let theme_mode = match value.theme_dark_mode {
             true => Mode::Dark,
             false => Mode::Light,
@@ -85,8 +126,98 @@ impl From<StoredSettings> for Settings {
             theme_mode,
             theme_auto_mode: value.theme_auto_mode,
             vibrant_widgets: value.vibrant_widgets,
-            value_separator: value.value_separator,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct LibrarySettings {
+    /// Value separators used for splitting metadata of library items.
+    pub value_separators: Vec<String>,
+    pub cover_quality: covers::Quality,
+    pub cover_format: covers::ImageFormat,
+}
+
+impl Default for LibrarySettings {
+    fn default() -> Self {
+        Self {
+            value_separators: vec![",".to_string(), "/".to_string(), ";".to_string()],
+            cover_quality: covers::Quality::default(),
+            cover_format: covers::ImageFormat::default(),
+        }
+    }
+}
+
+impl From<StoredLibrarySettings> for LibrarySettings {
+    fn from(value: StoredLibrarySettings) -> Self {
+        Self {
+            value_separators: value.value_separators,
+            cover_quality: value.cover_quality,
+            cover_format: value.cover_format,
+        }
+    }
+}
+
+// TODO: Appearance: Lyrics highlight mode
+// TODO: Appearance: Playback control song info alignment
+#[derive(Debug, Clone)]
+pub struct PlaybackSettings {
+    /// Whether Chilen should display errors when it detects lyrics are synchronized but malformed.
+    pub show_lyrics_errors: bool,
+    /// Minimum allowed player position where skipping to the previous track doesn't rewind the
+    /// player position to the start of the track.
+    ///
+    /// Setting this to [`None`] disables the behavior completely.
+    pub rewind_threshold: Option<Duration>,
+}
+
+impl Default for PlaybackSettings {
+    fn default() -> Self {
+        Self {
+            show_lyrics_errors: true,
+            rewind_threshold: Some(Duration::from_secs(8)),
+        }
+    }
+}
+
+impl From<StoredPlaybackSettings> for PlaybackSettings {
+    fn from(value: StoredPlaybackSettings) -> Self {
+        Self {
             show_lyrics_errors: value.show_lyrics_errors,
+            rewind_threshold: value.rewind_threshold,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// String used to separate items in a list, different from value separators in library
+    /// settings.
+    pub value_separator: String,
+    pub appearance: AppearanceSettings,
+    pub library: LibrarySettings,
+    pub playback: PlaybackSettings,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            value_separator: ", ".to_string(),
+            appearance: AppearanceSettings::default(),
+            library: LibrarySettings::default(),
+            playback: PlaybackSettings::default(),
+        }
+    }
+}
+
+impl From<StoredSettings> for Settings {
+    // TODO: Fix the theme name if it's invalid
+    fn from(value: StoredSettings) -> Self {
+        Self {
+            value_separator: value.value_separator,
+            appearance: value.appearance.into(),
+            library: value.library.into(),
+            playback: value.playback.into(),
         }
     }
 }

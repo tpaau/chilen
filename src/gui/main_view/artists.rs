@@ -62,7 +62,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
                     is_favorite,
                     highlighted,
-                    vibrant: state.settings.vibrant_widgets,
+                    vibrant: state.settings.appearance.vibrant_widgets,
                     menu_opened: state.main_view.button_menu == Some(index),
                 }
                 .into()

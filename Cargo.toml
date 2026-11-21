@@ -25,6 +25,7 @@ rand = "0.10.3"
 open = "5.4.4"
 jiff = { version = "0.2.39", features = ["serde"] }
 
+# TODO: Gate the serialization and deserialization of config data behind a `serde` feature.
 [features]
 # Base features
 mpris = [ "chilen_backend/mpris" ]

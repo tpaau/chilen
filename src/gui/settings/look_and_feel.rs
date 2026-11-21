@@ -31,7 +31,7 @@ pub enum Message {
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
     let themes = THEMES.iter().enumerate().map(|(i, t)| {
-        let selected = state.settings.theme_name == t.name;
+        let selected = state.settings.appearance.theme_name == t.name;
         let preview = match state.theme.mode {
             iced_m3::theme::Mode::Dark => {
                 ThemePreview::new(t.dark.primary, t.dark.primary_container, t.dark.surface)
@@ -55,22 +55,22 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         ThemeModePreview {
             theme: &state.theme.dark,
             label: "Dark",
-            selected: state.settings.theme_mode == Mode::Dark,
-            on_press: (!state.settings.theme_auto_mode).then_some(iced_m3::widget::Action::Direct(
-                event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-                    Message::SetDarkMode(Mode::Dark)
+            selected: state.settings.appearance.theme_mode == Mode::Dark,
+            on_press: (!state.settings.appearance.theme_auto_mode).then_some(
+                iced_m3::widget::Action::Direct(event_loop::Message::Settings(
+                    gui::settings::Message::LookAndFeel(Message::SetDarkMode(Mode::Dark))
                 ))
-            ))
+            )
         },
         ThemeModePreview {
             theme: &state.theme.light,
             label: "Light",
-            selected: state.settings.theme_mode == Mode::Light,
-            on_press: (!state.settings.theme_auto_mode).then_some(iced_m3::widget::Action::Direct(
-                event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-                    Message::SetDarkMode(Mode::Light)
+            selected: state.settings.appearance.theme_mode == Mode::Light,
+            on_press: (!state.settings.appearance.theme_auto_mode).then_some(
+                iced_m3::widget::Action::Direct(event_loop::Message::Settings(
+                    gui::settings::Message::LookAndFeel(Message::SetDarkMode(Mode::Light))
                 ))
-            ))
+            )
         },
     ]
     .spacing(gui::settings::CARD_SPACING);
@@ -79,7 +79,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         "Automatic theme".into(),
         "Follow your system's light or dark mode preference.".into(),
         &state.theme,
-        state.settings.theme_auto_mode,
+        state.settings.appearance.theme_auto_mode,
         event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
             Message::ToggleAutoTheme,
         )),
@@ -89,7 +89,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         "Vibrant widgets".into(),
         "Give the widgets a new fresh look!".into(),
         &state.theme,
-        state.settings.vibrant_widgets,
+        state.settings.appearance.vibrant_widgets,
         event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
             Message::ToggleVibrantWidgets,
         )),
@@ -139,23 +139,23 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
     match message {
         Message::SetTheme(i) => {
             let theme = &THEMES[i];
-            state.settings.theme_name = theme.name.to_string();
+            state.settings.appearance.theme_name = theme.name.to_string();
             state.theme = theme.clone().into_theme(state.theme.mode);
         }
         Message::SetDarkMode(mode) => {
-            state.settings.theme_mode = mode;
+            state.settings.appearance.theme_mode = mode;
             state.theme.mode = mode;
         }
         Message::ToggleAutoTheme => {
-            state.settings.theme_auto_mode = !state.settings.theme_auto_mode;
-            if state.settings.theme_auto_mode {
+            state.settings.appearance.theme_auto_mode = !state.settings.appearance.theme_auto_mode;
+            if state.settings.appearance.theme_auto_mode {
                 state.theme.mode = state.host_theme_preference;
             } else {
-                state.theme.mode = state.settings.theme_mode;
+                state.theme.mode = state.settings.appearance.theme_mode;
             }
         }
         Message::ToggleVibrantWidgets => {
-            state.settings.vibrant_widgets = !state.settings.vibrant_widgets
+            state.settings.appearance.vibrant_widgets = !state.settings.appearance.vibrant_widgets
         }
     }
     settings::save(state);

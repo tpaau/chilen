@@ -52,7 +52,7 @@ where
     Renderer: iced::advanced::text::Renderer<Font = iced::Font> + iced::advanced::svg::Renderer,
 {
     iced_m3::widget::menu(
-        menu::Style::new(&state.theme, state.settings.vibrant_widgets),
+        menu::Style::new(&state.theme, state.settings.appearance.vibrant_widgets),
         vec![
             menu::Group {
                 label: None,
