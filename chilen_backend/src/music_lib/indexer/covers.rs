@@ -7,7 +7,6 @@ use std::{
     sync::{Arc, LazyLock, RwLock},
 };
 
-pub use image::ImageFormat;
 use image::{ImageBuffer, ImageReader, Rgb, imageops::resize};
 use lofty::{
     picture::{Picture, PictureType},
@@ -23,6 +22,34 @@ use crate::music_lib::{
 };
 
 pub use image::imageops::FilterType as CoverFilter;
+
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ImageFormat {
+    #[default]
+    Png,
+    Jpeg,
+    WebP,
+}
+
+impl From<ImageFormat> for image::ImageFormat {
+    fn from(value: ImageFormat) -> Self {
+        match value {
+            ImageFormat::Png => Self::Png,
+            ImageFormat::Jpeg => Self::Jpeg,
+            ImageFormat::WebP => Self::WebP,
+        }
+    }
+}
+
+impl ImageFormat {
+    pub(crate) fn extension(&self) -> &str {
+        match self {
+            Self::Png => "png",
+            Self::Jpeg => "jpg",
+            Self::WebP => "webp",
+        }
+    }
+}
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Quality {
@@ -78,7 +105,14 @@ impl Cover {
             false => TRACK_COVER_CACHE_DIR.clone()?,
         };
         let guard = crate::CONFIG.read().unwrap();
-        let extension = guard.as_ref().unwrap().library.indexer.covers.extension();
+        let extension = guard
+            .as_ref()
+            .unwrap()
+            .library
+            .indexer
+            .covers
+            .format
+            .extension();
 
         match self.cover_available {
             true => {
@@ -102,7 +136,14 @@ impl Cover {
             false => TRACK_THUMBNAIL_CACHE_DIR.clone()?,
         };
         let guard = crate::CONFIG.read().unwrap();
-        let extension = guard.as_ref().unwrap().library.indexer.covers.extension();
+        let extension = guard
+            .as_ref()
+            .unwrap()
+            .library
+            .indexer
+            .covers
+            .format
+            .extension();
 
         match self.thumbnail_available {
             true => {
@@ -130,30 +171,6 @@ impl Default for Config {
             thumbnail_resolution: 40,
             quality: Quality::default(),
         }
-    }
-}
-
-impl Config {
-    pub(crate) fn extension(&self) -> String {
-        match self.format {
-            ImageFormat::Png => "png",
-            ImageFormat::Jpeg => "jpg",
-            ImageFormat::Gif => "gif",
-            ImageFormat::WebP => "webp",
-            ImageFormat::Pnm => "pnm",
-            ImageFormat::Tiff => "tiff",
-            ImageFormat::Tga => "tga",
-            ImageFormat::Dds => "dds",
-            ImageFormat::Bmp => "bmp",
-            ImageFormat::Ico => "ico",
-            ImageFormat::Hdr => "hdr",
-            ImageFormat::OpenExr => "exr",
-            ImageFormat::Farbfeld => "ff",
-            ImageFormat::Avif => "avif",
-            ImageFormat::Qoi => "qoi",
-            _ => "img",
-        }
-        .to_string()
     }
 }
 
@@ -327,7 +344,7 @@ pub(crate) fn get_track_cover(
     image_buf.hash(&mut hasher);
     let hash = hasher.finish();
 
-    let extension = config.covers.extension();
+    let extension = config.covers.format.extension();
     let mut cover_path = cover_cache.clone();
     cover_path.push(format!("{hash}.{extension}"));
     let mut thumbnail_path = thumbnail_cache.clone();
@@ -380,7 +397,7 @@ pub(crate) fn get_track_cover(
         };
 
         match File::create(&cover_path) {
-            Ok(mut file) => match cover.write_to(&mut file, config.covers.format) {
+            Ok(mut file) => match cover.write_to(&mut file, config.covers.format.into()) {
                 Ok(_) => {
                     covers_lookup_set
                         .write()
@@ -426,7 +443,7 @@ pub(crate) fn get_track_cover(
         );
 
         match File::create(&thumbnail_path) {
-            Ok(mut file) => match thumbnail.write_to(&mut file, config.covers.format) {
+            Ok(mut file) => match thumbnail.write_to(&mut file, config.covers.format.into()) {
                 Ok(_) => {
                     covers_lookup_set
                         .write()
@@ -498,7 +515,7 @@ pub(crate) fn get_playlist_cover(
             name.hash(&mut hasher);
             let hash = hasher.finish();
 
-            let extension = config.covers.extension();
+            let extension = config.covers.format.extension();
             let mut cover_path = PLAYLIST_COVER_CACHE_DIR.clone()?;
             cover_path.push(format!("{hash}.{extension}"));
             let mut thumbnail_path = PLAYLIST_THUMBNAIL_CACHE_DIR.clone()?;
@@ -557,42 +574,43 @@ pub(crate) fn get_playlist_cover(
                 buffers.map(tile_2x2)
             });
 
-            let cover_available =
-                if config.cache_mode == CacheMode::UseCache && cover_path.is_file() {
-                    true
-                } else {
-                    let image = match image.as_ref() {
-                        Some(image) => image,
-                        None => {
-                            return Err(CoverError::Playlist);
-                        }
-                    };
+            let cover_available = if config.cache_mode == CacheMode::UseCache
+                && cover_path.is_file()
+            {
+                true
+            } else {
+                let image = match image.as_ref() {
+                    Some(image) => image,
+                    None => {
+                        return Err(CoverError::Playlist);
+                    }
+                };
 
-                    let cover = match config.covers.quality.resolution() {
-                        Some(res) => {
-                            if image.height() > res && image.height() > res {
-                                resize(image, res, res, config.covers.filter)
-                            } else {
-                                image.clone()
-                            }
+                let cover = match config.covers.quality.resolution() {
+                    Some(res) => {
+                        if image.height() > res && image.height() > res {
+                            resize(image, res, res, config.covers.filter)
+                        } else {
+                            image.clone()
                         }
-                        None => image.clone(),
-                    };
+                    }
+                    None => image.clone(),
+                };
 
-                    match File::create(&cover_path) {
-                        Ok(mut file) => match cover.write_to(&mut file, config.covers.format) {
-                            Ok(_) => true,
-                            Err(e) => {
-                                warn!("Couldn't write thumbnail to {cover_path:?}: {e}");
-                                false
-                            }
-                        },
+                match File::create(&cover_path) {
+                    Ok(mut file) => match cover.write_to(&mut file, config.covers.format.into()) {
+                        Ok(_) => true,
                         Err(e) => {
                             warn!("Couldn't write thumbnail to {cover_path:?}: {e}");
                             false
                         }
+                    },
+                    Err(e) => {
+                        warn!("Couldn't write thumbnail to {cover_path:?}: {e}");
+                        false
                     }
-                };
+                }
+            };
 
             let thumbnail_available =
                 if config.cache_mode == CacheMode::UseCache && thumbnail_path.is_file() {
@@ -613,13 +631,15 @@ pub(crate) fn get_playlist_cover(
                     );
 
                     match File::create(&thumbnail_path) {
-                        Ok(mut file) => match thumbnail.write_to(&mut file, config.covers.format) {
-                            Ok(_) => true,
-                            Err(e) => {
-                                warn!("Couldn't write thumbnail to {thumbnail_path:?}: {e}");
-                                false
+                        Ok(mut file) => {
+                            match thumbnail.write_to(&mut file, config.covers.format.into()) {
+                                Ok(_) => true,
+                                Err(e) => {
+                                    warn!("Couldn't write thumbnail to {thumbnail_path:?}: {e}");
+                                    false
+                                }
                             }
-                        },
+                        }
                         Err(e) => {
                             warn!("Couldn't write thumbnail to {thumbnail_path:?}: {e}");
                             false
