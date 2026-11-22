@@ -5,11 +5,8 @@ mod playback;
 
 use std::sync::LazyLock;
 
-use iced::{Alignment, Border, Element, Length, Pixels, Task, color};
-use iced_core::{
-    image::Handle,
-    text::{IntoFragment, LineHeight::Absolute},
-};
+use iced::{Alignment, Border, Element, Length, Pixels, Task, color, padding};
+use iced_core::text::{IntoFragment, LineHeight::Absolute};
 use iced_m3::{
     style::{Elevation, shadow},
     theme::{Accent, ColorScheme},
@@ -25,27 +22,25 @@ use iced_m3::{
                 clover4, clover8, cookie4, cookie6, cookie7, cookie9, cookie12, sunny, very_sunny,
             },
         },
+        spacer,
     },
 };
-use iced_widget::{center, column, container, opaque, row, stack, text};
+use iced_widget::{center, column, container, opaque, row, space, stack, text};
 
 use crate::gui::{
-    Chilen, GOTH_CORNER_ROUNDING, ROUNDING_LARGE, ROUNDING_REGULAR, SPACING_REGULAR,
+    Chilen, GOTH_CORNER_ROUNDING, ROUNDING_LARGE, ROUNDING_REGULAR, SPACING_REGULAR, SPACING_SMALL,
     SPACING_SMALLER,
     dialog::Dialog,
     event_loop,
     font::{self, bold_text},
-    icons::{self, INFO, LIBRARY_MUSIC, PALETTE, PLAY_ARROW},
+    icons::{self, INFO, LIBRARY_MUSIC, PALETTE, PLAY_ARROW, icon_filled},
 };
 
 const MAX_WIDTH: f32 = 1000.0;
-const PFP_IMAGE: &[u8] = include_bytes!("../../../resources/images/pfp.png");
 pub(super) const TITLE_CONTENT_SPACE: f32 = SPACING_REGULAR;
 pub(super) const CARD_SPACING: f32 = iced_m3::widget::card::MAX_CARD_BETWEEN_PADDING;
 pub(super) const ITEM_SPACING: f32 = 2.0 * CARD_SPACING;
 pub(super) static CLOSE_BUTTON_SIZE: LazyLock<button::Size> = LazyLock::new(button::Size::medium);
-
-pub(super) static PFP_HANDLE: LazyLock<Handle> = LazyLock::new(|| Handle::from_bytes(PFP_IMAGE));
 
 pub static AVAILABLE_SHAPES: LazyLock<[RoundedPolygon; 9]> = LazyLock::new(|| {
     [
@@ -245,6 +240,79 @@ where
         .collect();
 
     column(cards).spacing(2.0).into()
+}
+
+#[derive(Clone)]
+struct Entry<'a> {
+    icon: text::Fragment<'a>,
+    label: text::Fragment<'a>,
+    value: text::Fragment<'a>,
+}
+
+impl<'a> Entry<'a> {
+    pub fn new(
+        icon: impl IntoFragment<'a>,
+        label: impl IntoFragment<'a>,
+        value: impl IntoFragment<'a>,
+    ) -> Self {
+        Self {
+            icon: icon.into_fragment(),
+            label: label.into_fragment(),
+            value: value.into_fragment(),
+        }
+    }
+}
+
+fn entry<'a>(
+    entry: Entry<'a>,
+    theme: &(impl ColorScheme + ?Sized),
+) -> Element<'a, event_loop::Message> {
+    container(
+        row![
+            icon_filled(entry.icon, icons::SIZE_REGULAR).color(theme.on_surface_variant()),
+            text(entry.label)
+                .color(theme.on_surface_variant())
+                .size(font::SIZE_REGULAR),
+            space().width(Length::Fill),
+            text(entry.value)
+                .size(font::SIZE_REGULAR)
+                .color(theme.on_surface_variant())
+        ]
+        .spacing(SPACING_SMALL)
+        .align_y(Alignment::Center),
+    )
+    .padding(padding::vertical(SPACING_SMALL))
+    .into()
+}
+
+fn table<'a>(
+    title: impl IntoFragment<'a>,
+    entries: Vec<Entry<'a>>,
+    theme: &(impl ColorScheme + ?Sized),
+) -> Element<'a, event_loop::Message> {
+    let mut collected_entries: Vec<Element<'a, event_loop::Message>> =
+        Vec::with_capacity(entries.len() * 2 - 1);
+    let len = entries.len();
+    for (i, e) in entries.into_iter().enumerate() {
+        collected_entries.push(entry(e, theme));
+        if i < len - 1 {
+            collected_entries.push(
+                container(spacer(theme.outline_variant()))
+                    .padding(padding::horizontal(SPACING_SMALL / 2.0))
+                    .into(),
+            );
+        }
+    }
+
+    column![
+        bold_text(title)
+            .color(theme.on_surface())
+            .size(font::SIZE_LARGER),
+        column(collected_entries),
+    ]
+    .align_x(Alignment::Center)
+    .spacing(SPACING_SMALL)
+    .into()
 }
 
 pub(super) fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {

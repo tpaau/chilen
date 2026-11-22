@@ -2,23 +2,23 @@ use std::path::PathBuf;
 
 use chilen_backend::music_lib::indexer::covers;
 use dirs::home_dir;
-use iced::{Alignment, Element, Length, Task, padding};
+use iced::{Element, Task};
 use iced_core::text::IntoFragment;
 use iced_m3::{
     theme::{Accent, ColorScheme},
-    widget::{
-        button, button_group, card::Interaction, connected_button_group, hybrid_icon::Icon, spacer,
-    },
+    widget::{button, button_group, card::Interaction, connected_button_group, hybrid_icon::Icon},
 };
-use iced_widget::{column, container, row, space, text};
+use iced_widget::column;
 use log::{error, info, trace};
 
 use crate::gui::{
-    Chilen, SPACING_REGULAR, SPACING_SMALL, dialog, event_loop,
+    Chilen, SPACING_REGULAR, dialog, event_loop,
     font::{self, bold_text},
     formatter::format_long_duration,
-    icons::{self, icon_filled},
-    settings::{self, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, title},
+    icons::{self},
+    settings::{
+        self, Entry, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, table, title,
+    },
 };
 
 #[derive(Debug, Clone)]
@@ -136,79 +136,6 @@ fn source_picker<'a>(
             true,
         ),
     )
-}
-
-#[derive(Clone)]
-struct Entry<'a> {
-    icon: text::Fragment<'a>,
-    label: text::Fragment<'a>,
-    value: text::Fragment<'a>,
-}
-
-impl<'a> Entry<'a> {
-    pub fn new(
-        icon: impl IntoFragment<'a>,
-        label: impl IntoFragment<'a>,
-        value: impl IntoFragment<'a>,
-    ) -> Self {
-        Self {
-            icon: icon.into_fragment(),
-            label: label.into_fragment(),
-            value: value.into_fragment(),
-        }
-    }
-}
-
-fn entry<'a>(
-    entry: Entry<'a>,
-    theme: &(impl ColorScheme + ?Sized),
-) -> Element<'a, event_loop::Message> {
-    container(
-        row![
-            icon_filled(entry.icon, icons::SIZE_REGULAR).color(theme.on_surface_variant()),
-            text(entry.label)
-                .color(theme.on_surface_variant())
-                .size(font::SIZE_REGULAR),
-            space().width(Length::Fill),
-            text(entry.value)
-                .size(font::SIZE_REGULAR)
-                .color(theme.on_surface_variant())
-        ]
-        .spacing(SPACING_SMALL)
-        .align_y(Alignment::Center),
-    )
-    .padding(padding::vertical(SPACING_SMALL))
-    .into()
-}
-
-fn table<'a>(
-    title: impl IntoFragment<'a>,
-    entries: Vec<Entry<'a>>,
-    theme: &(impl ColorScheme + ?Sized),
-) -> Element<'a, event_loop::Message> {
-    let mut collected_entries: Vec<Element<'a, event_loop::Message>> =
-        Vec::with_capacity(entries.len() * 2 - 1);
-    let len = entries.len();
-    for (i, e) in entries.into_iter().enumerate() {
-        collected_entries.push(entry(e, theme));
-        if i < len - 1 {
-            collected_entries.push(
-                container(spacer(theme.outline_variant()))
-                    .padding(padding::horizontal(SPACING_SMALL / 2.0))
-                    .into(),
-            );
-        }
-    }
-
-    column![
-        bold_text(title)
-            .color(theme.on_surface())
-            .size(font::SIZE_LARGER),
-        column(collected_entries),
-    ]
-    .align_x(Alignment::Center)
-    .spacing(SPACING_SMALL)
-    .into()
 }
 
 fn library_info<'a>(

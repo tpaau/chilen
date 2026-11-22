@@ -1,5 +1,10 @@
+use std::sync::LazyLock;
+
 use iced::{Alignment, Border, Element, Length, Pixels};
-use iced_core::text::{IntoFragment, LineHeight};
+use iced_core::{
+    image::Handle,
+    text::{IntoFragment, LineHeight},
+};
 use iced_m3::{
     theme::ColorScheme,
     widget::{
@@ -13,27 +18,29 @@ use iced_m3::{
 use iced_widget::{column, container, image, row, space, text};
 
 use crate::{
-    VERSION,
+    COMMIT, VERSION,
     gui::{
         Chilen, ROUNDING_LARGE, SPACING_LARGE, SPACING_REGULAR, SPACING_SMALL, SPACING_SMALLER,
         event_loop::Message,
         font::{self, bold_text},
         icons::{self},
-        settings::{CLOSE_BUTTON_SIZE, PFP_HANDLE},
+        settings::{CLOSE_BUTTON_SIZE, Entry, table},
         widget::icon_shape::IconShape,
     },
 };
 
+const PFP_IMAGE: &[u8] = include_bytes!("../../../resources/images/pfp.png");
+static PFP_HANDLE: LazyLock<Handle> = LazyLock::new(|| Handle::from_bytes(PFP_IMAGE));
 const BIO_TEXT: &str = "Hi, I'm tpaau - the dev behind Chilen!";
 const REPOSITORY_URL: &str = "https://github.com/tpaau/chilen";
 const WEBSITE_URL: &str = "https://tpaau.github.io/chilen/";
 const CONTACT_URL: &str = "https://tpaau.dev/#contact";
-// static DEBUG_ENTRIES: LazyLock<Vec<Entry<'static>>> = LazyLock::new(|| {
-//     vec![
-//         Entry::new(*icons::COMMIT, "Commit hash", COMMIT),
-//         Entry::new(*icons::CODE, "Version", VERSION),
-//     ]
-// });
+static DEBUG_ENTRIES: LazyLock<Vec<Entry<'static>>> = LazyLock::new(|| {
+    vec![
+        Entry::new(*icons::COMMIT, "Commit hash", COMMIT),
+        Entry::new(*icons::CODE, "Version", VERSION),
+    ]
+});
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     let accent = state.settings_state.random_accent;
@@ -140,10 +147,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     )
     .width(Length::Fill);
 
-    // let debug_info = table("Info", DEBUG_ENTRIES.to_vec(), &state.theme);
+    let debug_info = table("Info", DEBUG_ENTRIES.to_vec(), &state.theme);
 
     let content = container(
-        column![logo_stuff, buttons, profile_card]
+        column![logo_stuff, buttons, profile_card, debug_info]
             .spacing(2.0 * SPACING_LARGE)
             .align_x(Alignment::Center),
     )
