@@ -14,7 +14,8 @@ use iced_m3::{
     style::{Elevation, shadow},
     theme::{Accent, ColorScheme},
     widget::{
-        Action, button, card,
+        Action, button,
+        card::{self, Card, Interaction},
         fab::{self},
         hybrid_icon::Icon,
         navrail::{self, CONTAINER_EXPANDED_MIN_WIDTH, Item},
@@ -24,7 +25,6 @@ use iced_m3::{
                 clover4, clover8, cookie4, cookie6, cookie7, cookie9, cookie12, sunny, very_sunny,
             },
         },
-        switch,
     },
 };
 use iced_widget::{center, column, container, opaque, row, stack, text};
@@ -145,12 +145,11 @@ pub(super) fn title<'a, Message>(
         .into()
 }
 
-pub(super) fn labeled_switch<'a, Message>(
+pub(super) fn labeled_control<'a, Message>(
     label: text::Fragment<'a>,
     description: text::Fragment<'a>,
     theme: &'a (impl ColorScheme + ?Sized),
-    toggled: bool,
-    message: Message,
+    widget: impl Into<Element<'a, Message>>,
 ) -> Element<'a, Message>
 where
     Message: 'a + Clone,
@@ -163,7 +162,7 @@ where
                 .color(theme.on_surface_variant())
         ]
         .width(Length::Fill),
-        switch(theme, toggled).on_toggle(message)
+        widget.into(),
     ]
     .align_y(Alignment::Center)
     .into()
@@ -174,6 +173,46 @@ pub(super) fn card_style(theme: &(impl ColorScheme + ?Sized)) -> card::Style {
         border: Border::default().rounded(ROUNDING_LARGE),
         ..card::Style::elevated(theme)
     }
+}
+
+fn card_column<'a, Message>(
+    content: Vec<(Option<Action<'a, Message>>, impl Into<Element<'a, Message>>)>,
+    theme: &(impl ColorScheme + ?Sized),
+) -> Element<'a, Message>
+where
+    Message: 'a + Clone,
+{
+    let mut base_style = card::Style::elevated(theme);
+    let radius_large = 24.0;
+    base_style.border.radius = 4.0.into();
+
+    let len = content.len();
+    let cards: Vec<_> = content
+        .into_iter()
+        .enumerate()
+        .map(|(index, (action, widget))| {
+            let mut style = base_style;
+            if index == 0 {
+                style.border.radius.top_left = radius_large;
+                style.border.radius.top_right = radius_large;
+            }
+            if index == len - 1 {
+                style.border.radius.bottom_left = radius_large;
+                style.border.radius.bottom_right = radius_large;
+            }
+
+            Card::new(style, widget)
+                .interaction(
+                    action
+                        .map(|a| Interaction::Press(a))
+                        .unwrap_or(Interaction::Disabled),
+                )
+                .width(Length::Fill)
+                .into()
+        })
+        .collect();
+
+    column(cards).spacing(2.0).into()
 }
 
 pub(super) fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {

@@ -1,8 +1,11 @@
 use chilen_widget::theme_preview::ThemePreview;
 use iced::{Element, Length, Task};
-use iced_m3::theme::{
-    ColorScheme,
-    Mode::{self},
+use iced_m3::{
+    theme::{
+        ColorScheme,
+        Mode::{self},
+    },
+    widget::{Action, switch},
 };
 use iced_widget::{
     column, mouse_area, row,
@@ -14,7 +17,9 @@ use crate::{
     gui::{
         self, Chilen, SPACING_REGULAR, event_loop,
         font::{self, bold_text},
-        settings::{CLOSE_BUTTON_SIZE, Screen, TITLE_CONTENT_SPACE, labeled_switch, title},
+        settings::{
+            CLOSE_BUTTON_SIZE, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, title,
+        },
         themes::THEMES,
         widget::theme_mode_preview::ThemeModePreview,
     },
@@ -75,25 +80,36 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
     ]
     .spacing(gui::settings::CARD_SPACING);
 
-    let auto_switch = labeled_switch(
-        "Automatic theme".into(),
-        "Follow your system's light or dark mode preference.".into(),
-        &state.theme,
-        state.settings.appearance.theme_auto_mode,
-        event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-            Message::ToggleAutoTheme,
-        )),
+    let toggle_message = event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
+        Message::ToggleAutoTheme,
+    ));
+
+    let auto_switch = (
+        Some(Action::Direct(toggle_message.clone())),
+        labeled_control(
+            "Automatic theme".into(),
+            "Follow your system's light or dark mode preference.".into(),
+            &state.theme,
+            switch(&state.theme, state.settings.appearance.theme_auto_mode)
+                .on_toggle(toggle_message),
+        ),
     );
 
-    let vibrant_widgets_switch = labeled_switch(
-        "Vibrant widgets".into(),
-        "Give the widgets a new fresh look!".into(),
-        &state.theme,
-        state.settings.appearance.vibrant_widgets,
-        event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-            Message::ToggleVibrantWidgets,
-        )),
+    let toggle_message = event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
+        Message::ToggleVibrantWidgets,
+    ));
+    let vibrant_widgets_switch = (
+        Some(Action::Direct(toggle_message.clone())),
+        labeled_control(
+            "Vibrant widgets".into(),
+            "Give the widgets a new fresh look!".into(),
+            &state.theme,
+            switch(&state.theme, state.settings.appearance.vibrant_widgets)
+                .on_toggle(toggle_message),
+        ),
     );
+
+    let switches = card_column(vec![auto_switch, vibrant_widgets_switch], &state.theme);
 
     let themes = iced_m3::widget::card(
         gui::settings::card_style(&state.theme),
@@ -119,12 +135,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         column![
             themes,
             modes,
-            column![
-                space().height(gui::settings::ITEM_SPACING / 2.0),
-                auto_switch,
-                vibrant_widgets_switch
-            ]
-            .spacing(gui::settings::ITEM_SPACING)
+            column![space().height(gui::settings::ITEM_SPACING / 2.0), switches]
+                .spacing(gui::settings::ITEM_SPACING)
         ]
         .spacing(gui::settings::CARD_SPACING)
     ]
