@@ -45,6 +45,7 @@ pub enum Message {
     DeletePlaylist(Arc<Playlist>),
     AddTracksToPlaylist(Vec<Arc<Track>>),
     PlaylistNameEdited(String),
+    ShowError(String),
 }
 
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
@@ -92,6 +93,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 _ => unreachable!(),
             }
         }
+        Message::ShowError(e) => state.dialog = Dialog::Error(e),
     }
     Task::none()
 }

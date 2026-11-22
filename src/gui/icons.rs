@@ -55,7 +55,7 @@ pub static PERSON: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe7fd).unwr
 pub static RESET_SETTINGS: LazyLock<char> = LazyLock::new(|| char::from_u32(0xf47f).unwrap());
 pub static SNOWFLAKE: LazyLock<char> = LazyLock::new(|| char::from_u32(0xed5b).unwrap());
 pub static SCHEDULE: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe8b5).unwrap());
-pub static COMMIT: LazyLock<char> = LazyLock::new(|| char::from_u32(0xeaf5).unwrap());
+// pub static COMMIT: LazyLock<char> = LazyLock::new(|| char::from_u32(0xeaf5).unwrap());
 pub static CODE: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe86f).unwrap());
 pub static LANGUAGE: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe894).unwrap());
 pub static MAIL: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe158).unwrap());
@@ -64,6 +64,7 @@ pub static ARROW_FORWARD_IOS: LazyLock<char> = LazyLock::new(|| char::from_u32(0
 pub static STAR: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe838).unwrap());
 pub static RESTART_ALT: LazyLock<char> = LazyLock::new(|| char::from_u32(0xf053).unwrap());
 pub static ARROW_FORWARD: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe5c8).unwrap());
+pub static FOLDER: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe2c7).unwrap());
 
 pub const SIZE_SMALLER: f32 = 16.0;
 pub const SIZE_SMALL: f32 = 20.0;

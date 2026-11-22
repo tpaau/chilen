@@ -25,7 +25,7 @@ use crate::{
 };
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
-const COMMIT: &str = env!("APP_GIT_COMMIT");
+// const COMMIT: &str = env!("APP_GIT_COMMIT");
 
 const APP_NAME: &str = "Chilen";
 #[cfg(feature = "mpris")]

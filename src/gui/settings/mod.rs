@@ -112,6 +112,7 @@ pub enum Message {
     SwitchScreen(Screen),
     LookAndFeel(look_and_feel::Message),
     Playback(playback::Message),
+    Library(library::Message),
     Reset,
     Apply,
 }
@@ -255,6 +256,7 @@ pub(super) fn update(state: &mut Chilen, message: Message) -> Task<event_loop::M
             return look_and_feel::update(state, message);
         }
         Message::Playback(message) => return playback::update(state, message),
+        Message::Library(message) => return library::update(state, message),
         Message::Reset => state.dialog = Dialog::ResetSettings,
         Message::Apply => {
             crate::settings::save(state);
