@@ -1970,7 +1970,7 @@ dependencies = [
 [[package]]
 name = "iced_m3"
 version = "0.1.0"
-source = "git+https://github.com/ColdMaterial/iced_md3#735686c6147a9ce9fdd4f1fa4654f64a8bf0eb41"
+source = "git+https://github.com/ColdMaterial/iced_md3?branch=14.0#98f3de1ab601a4bf15ecaadabcf3b4118108acb9"
 dependencies = [
  "iced",
  "iced_widget",

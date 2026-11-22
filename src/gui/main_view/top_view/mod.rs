@@ -188,7 +188,7 @@ fn horizontal_buttons<'a>(
             // The two large buttons in the center have width `Length::Fill`, which could cause them
             // to crush neighboring buttons on press for large window widths, resulting in a crash.
             // This calculation prevents that from happening.
-            .expanded_ratio(100.0 / size.width)
+            .expansion_ratio(100.0 / size.width)
             .into()
     })
     .into()
