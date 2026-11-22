@@ -22,7 +22,7 @@ use crate::{
         font::{self, bold_text},
         formatter::format_long_duration,
         icons::{self, icon_filled},
-        settings::CLOSE_BUTTON_SIZE,
+        settings::{CLOSE_BUTTON_SIZE, PFP_HANDLE},
         widget::icon_shape::IconShape,
     },
 };
@@ -184,7 +184,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             ..card::Style::outlined(&state.theme)
         },
         row![
-            image(state.settings_state.pfp_image_handle.clone()).border_radius(f32::MAX),
+            image(PFP_HANDLE.clone()).border_radius(f32::MAX),
             column![
                 bold_text("tpaau")
                     .color(state.theme.on_surface())

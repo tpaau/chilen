@@ -135,7 +135,10 @@ fn main() {
             }
         },
         playback: chilen_backend::playback::Config {
-            rewind_threshold: settings.playback.rewind_threshold,
+            rewind_threshold: settings
+                .playback
+                .rewind_threshold_enabled
+                .then_some(settings.playback.rewind_threshold),
         },
         library: music_lib::Config {
             value_separators: ValueSeparators::new(settings.library.value_separators.clone()),

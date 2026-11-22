@@ -5,7 +5,7 @@ use iced_m3::{
         ColorScheme,
         Mode::{self},
     },
-    widget::{Action, switch},
+    widget::{Action, card::Interaction, switch},
 };
 use iced_widget::{
     column, mouse_area, row,
@@ -13,17 +13,14 @@ use iced_widget::{
     space, text,
 };
 
-use crate::{
-    gui::{
-        self, Chilen, SPACING_REGULAR, event_loop,
-        font::{self, bold_text},
-        settings::{
-            CLOSE_BUTTON_SIZE, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, title,
-        },
-        themes::THEMES,
-        widget::theme_mode_preview::ThemeModePreview,
+use crate::gui::{
+    self, Chilen, SPACING_REGULAR, event_loop,
+    font::{self, bold_text},
+    settings::{
+        self, CLOSE_BUTTON_SIZE, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, title,
     },
-    settings,
+    themes::THEMES,
+    widget::theme_mode_preview::ThemeModePreview,
 };
 
 #[derive(Debug, Clone)]
@@ -85,13 +82,14 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
     ));
 
     let auto_switch = (
-        Some(Action::Direct(toggle_message.clone())),
+        Interaction::Press(Action::Direct(toggle_message.clone())),
         labeled_control(
-            "Automatic theme".into(),
-            "Follow your system's light or dark mode preference.".into(),
+            "Automatic theme",
+            "Follow your system's light or dark mode preference.",
             &state.theme,
             switch(&state.theme, state.settings.appearance.theme_auto_mode)
                 .on_toggle(toggle_message),
+            true,
         ),
     );
 
@@ -99,13 +97,14 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         Message::ToggleVibrantWidgets,
     ));
     let vibrant_widgets_switch = (
-        Some(Action::Direct(toggle_message.clone())),
+        Interaction::Press(Action::Direct(toggle_message.clone())),
         labeled_control(
-            "Vibrant widgets".into(),
-            "Give the widgets a new fresh look!".into(),
+            "Vibrant widgets",
+            "Give the widgets a new fresh look!",
             &state.theme,
             switch(&state.theme, state.settings.appearance.vibrant_widgets)
                 .on_toggle(toggle_message),
+            true,
         ),
     );
 
@@ -167,9 +166,8 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::ToggleVibrantWidgets => {
-            state.settings.appearance.vibrant_widgets = !state.settings.appearance.vibrant_widgets
+            state.settings.appearance.vibrant_widgets = !state.settings.appearance.vibrant_widgets;
         }
     }
-    settings::save(state);
-    Task::none()
+    Task::done(event_loop::Message::Settings(settings::Message::Apply))
 }

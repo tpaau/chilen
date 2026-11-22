@@ -31,6 +31,7 @@ use iced_widget::{center, column, container, opaque, row, stack, text};
 
 use crate::gui::{
     Chilen, GOTH_CORNER_ROUNDING, ROUNDING_LARGE, ROUNDING_REGULAR, SPACING_REGULAR,
+    SPACING_SMALLER,
     dialog::Dialog,
     event_loop,
     font::{self, bold_text},
@@ -43,6 +44,8 @@ pub(super) const TITLE_CONTENT_SPACE: f32 = SPACING_REGULAR;
 pub(super) const CARD_SPACING: f32 = iced_m3::widget::card::MAX_CARD_BETWEEN_PADDING;
 pub(super) const ITEM_SPACING: f32 = 2.0 * CARD_SPACING;
 pub(super) static CLOSE_BUTTON_SIZE: LazyLock<button::Size> = LazyLock::new(button::Size::medium);
+
+pub(super) static PFP_HANDLE: LazyLock<Handle> = LazyLock::new(|| Handle::from_bytes(PFP_IMAGE));
 
 pub static AVAILABLE_SHAPES: LazyLock<[RoundedPolygon; 9]> = LazyLock::new(|| {
     [
@@ -108,14 +111,16 @@ pub enum Message {
     Close,
     SwitchScreen(Screen),
     LookAndFeel(look_and_feel::Message),
+    Playback(playback::Message),
     Reset,
+    Apply,
 }
 
 pub struct State {
     pub screen: Option<Screen>,
+    pub(super) playback: playback::State,
     random_shape: RoundedPolygon,
     random_accent: Accent,
-    pfp_image_handle: Handle,
 }
 
 impl Default for State {
@@ -129,7 +134,7 @@ impl Default for State {
             screen: None,
             random_shape,
             random_accent,
-            pfp_image_handle: Handle::from_bytes(PFP_IMAGE),
+            playback: playback::State::default(),
         }
     }
 }
@@ -146,25 +151,55 @@ pub(super) fn title<'a, Message>(
 }
 
 pub(super) fn labeled_control<'a, Message>(
-    label: text::Fragment<'a>,
-    description: text::Fragment<'a>,
+    label: impl IntoFragment<'a>,
+    description: impl IntoFragment<'a>,
     theme: &'a (impl ColorScheme + ?Sized),
     widget: impl Into<Element<'a, Message>>,
+    enabled: bool,
 ) -> Element<'a, Message>
 where
     Message: 'a + Clone,
 {
-    row![
+    let opacity = if enabled { 1.0 } else { 0.7 };
+    let content = vec![
         column![
-            text(label).size(font::SIZE_LARGE).color(theme.on_surface()),
+            text(label)
+                .size(font::SIZE_LARGE)
+                .color(theme.on_surface().scale_alpha(opacity)),
             text(description)
                 .size(font::SIZE_REGULAR)
-                .color(theme.on_surface_variant())
+                .color(theme.on_surface_variant().scale_alpha(opacity))
         ]
-        .width(Length::Fill),
+        .width(Length::Fill)
+        .spacing(SPACING_SMALLER)
+        .into(),
+        widget.into(),
+    ];
+
+    row(content)
+        .spacing(SPACING_REGULAR)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+pub(super) fn described_control<'a, Message>(
+    description: impl IntoFragment<'a>,
+    theme: &'a (impl ColorScheme + ?Sized),
+    widget: impl Into<Element<'a, Message>>,
+    enabled: bool,
+) -> Element<'a, Message>
+where
+    Message: 'a + Clone,
+{
+    let opacity = if enabled { 1.0 } else { 0.7 };
+
+    column![
+        text(description)
+            .size(font::SIZE_REGULAR)
+            .color(theme.on_surface_variant().scale_alpha(opacity)),
         widget.into(),
     ]
-    .align_y(Alignment::Center)
+    .spacing(SPACING_REGULAR)
     .into()
 }
 
@@ -176,7 +211,7 @@ pub(super) fn card_style(theme: &(impl ColorScheme + ?Sized)) -> card::Style {
 }
 
 fn card_column<'a, Message>(
-    content: Vec<(Option<Action<'a, Message>>, impl Into<Element<'a, Message>>)>,
+    content: Vec<(Interaction<'a, Message>, impl Into<Element<'a, Message>>)>,
     theme: &(impl ColorScheme + ?Sized),
 ) -> Element<'a, Message>
 where
@@ -190,7 +225,7 @@ where
     let cards: Vec<_> = content
         .into_iter()
         .enumerate()
-        .map(|(index, (action, widget))| {
+        .map(|(index, (interaction, widget))| {
             let mut style = base_style;
             if index == 0 {
                 style.border.radius.top_left = radius_large;
@@ -202,11 +237,7 @@ where
             }
 
             Card::new(style, widget)
-                .interaction(
-                    action
-                        .map(|a| Interaction::Press(a))
-                        .unwrap_or(Interaction::Disabled),
-                )
+                .interaction(interaction)
                 .width(Length::Fill)
                 .into()
         })
@@ -223,7 +254,11 @@ pub(super) fn update(state: &mut Chilen, message: Message) -> Task<event_loop::M
         Message::LookAndFeel(message) => {
             return look_and_feel::update(state, message);
         }
+        Message::Playback(message) => return playback::update(state, message),
         Message::Reset => state.dialog = Dialog::ResetSettings,
+        Message::Apply => {
+            crate::settings::save(state);
+        }
     }
     Task::none()
 }

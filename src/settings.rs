@@ -14,6 +14,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::gui::{Chilen, dialog::Dialog, themes::THEMES};
 
+pub const REWIND_THRESHOLD_DEFAULT_VALUE: Duration = Duration::from_secs(8);
+
 fn audio_dir() -> PathBuf {
     match dirs::audio_dir() {
         Some(dir) => dir,
@@ -83,13 +85,15 @@ impl From<LibrarySettings> for StoredLibrarySettings {
 #[derive(Serialize, Deserialize)]
 struct StoredPlaybackSettings {
     show_lyrics_errors: bool,
-    rewind_threshold: Option<Duration>,
+    rewind_threshold_enabled: bool,
+    rewind_threshold: Duration,
 }
 
 impl From<PlaybackSettings> for StoredPlaybackSettings {
     fn from(value: PlaybackSettings) -> Self {
         Self {
             show_lyrics_errors: value.show_lyrics_errors,
+            rewind_threshold_enabled: value.rewind_threshold_enabled,
             rewind_threshold: value.rewind_threshold,
         }
     }
@@ -189,18 +193,23 @@ impl From<StoredLibrarySettings> for LibrarySettings {
 pub struct PlaybackSettings {
     /// Whether Chilen should display errors when it detects lyrics are synchronized but malformed.
     pub show_lyrics_errors: bool,
+    /// Whether skipping to the previous track after the rewind threshold has been passed should
+    /// play that track from the start.
+    ///
+    /// This is a bool flag instead of an `Option` so that setting this doesn't reset the configured
+    /// threshold.
+    pub rewind_threshold_enabled: bool,
     /// Minimum allowed player position where skipping to the previous track doesn't rewind the
     /// player position to the start of the track.
-    ///
-    /// Setting this to [`None`] disables the behavior completely.
-    pub rewind_threshold: Option<Duration>,
+    pub rewind_threshold: Duration,
 }
 
 impl Default for PlaybackSettings {
     fn default() -> Self {
         Self {
             show_lyrics_errors: true,
-            rewind_threshold: Some(Duration::from_secs(8)),
+            rewind_threshold_enabled: true,
+            rewind_threshold: REWIND_THRESHOLD_DEFAULT_VALUE,
         }
     }
 }
@@ -209,6 +218,7 @@ impl From<StoredPlaybackSettings> for PlaybackSettings {
     fn from(value: StoredPlaybackSettings) -> Self {
         Self {
             show_lyrics_errors: value.show_lyrics_errors,
+            rewind_threshold_enabled: value.rewind_threshold_enabled,
             rewind_threshold: value.rewind_threshold,
         }
     }
