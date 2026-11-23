@@ -1,11 +1,9 @@
 use std::{
-    collections::HashSet,
     fs::File,
     hash::{DefaultHasher, Hash, Hasher},
     io::BufReader,
     ops::Deref,
     path::PathBuf,
-    sync::RwLock,
     time::Duration,
 };
 
@@ -13,19 +11,15 @@ use lofty::{
     file::{AudioFile, TaggedFile, TaggedFileExt},
     tag::{Accessor, ItemValue, items::Timestamp},
 };
-use log::warn;
 pub use lrc_rs::Error as LyricsError;
 pub use lrc_rs::{LRCTool, LineTag, LyricsAccess, SyncedLyrics};
 #[cfg(feature = "mpris")]
 use mpris_server::TrackId;
 use rodio::Decoder;
 
-#[cfg(test)]
-use crate::music_lib::indexer::{self};
-use crate::music_lib::{
-    self,
-    indexer::covers::{Cover, get_track_cover},
-};
+#[cfg(not(test))]
+use crate::music_lib::indexer::CacheMode;
+use crate::music_lib::{self, indexer::covers::Cover};
 
 /// Lyrics data, can be either synced or unsynced.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -76,12 +70,15 @@ impl std::fmt::Display for Track {
     }
 }
 
+#[cfg(not(test))]
+use std::{collections::HashSet, sync::RwLock};
 impl Track {
     pub(crate) fn new(
         path: PathBuf,
         tagged_file: &TaggedFile,
         config: &music_lib::Config,
-        covers_lookup_set: &RwLock<HashSet<PathBuf>>,
+        #[cfg(not(test))] cache_mode: CacheMode,
+        #[cfg(not(test))] covers_lookup_set: &RwLock<HashSet<PathBuf>>,
     ) -> Result<Self, String> {
         let tag = match tagged_file.primary_tag() {
             Some(tag) => tag,
@@ -161,25 +158,21 @@ impl Track {
 
         let cover = {
             #[cfg(not(test))]
-            match get_track_cover(tag, config.indexer, covers_lookup_set) {
-                Ok(cover) => cover,
-                Err(e) => {
-                    warn!("Could not get the cover image: {e}");
-                    Cover::none()
-                }
-            }
-            #[cfg(test)]
-            if config.indexer.cache_mode != indexer::CacheMode::Disabled {
-                match get_track_cover(tag, config.indexer, covers_lookup_set) {
+            {
+                use log::warn;
+
+                use crate::music_lib::indexer::covers::get_track_cover;
+
+                match get_track_cover(tag, config.indexer, cache_mode, covers_lookup_set) {
                     Ok(cover) => cover,
                     Err(e) => {
                         warn!("Could not get the cover image: {e}");
                         Cover::none()
                     }
                 }
-            } else {
-                Cover::none()
             }
+            #[cfg(test)]
+            Cover::none()
         };
 
         let track = Track {

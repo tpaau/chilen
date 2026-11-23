@@ -16,7 +16,10 @@ use log::{error, trace, warn};
 use m3u8_rs::{MediaPlaylist, MediaSegment};
 use serde::{Deserialize, Serialize};
 
-use crate::Error;
+use crate::{CONFIG, Error};
+
+#[cfg(not(test))]
+use crate::CacheMode;
 
 pub use state::*;
 
@@ -449,4 +452,17 @@ pub fn is_favorite(item: &LibraryItem) -> Result<bool, Error> {
     let mut guard = MUSIC_LIBRARY.write().unwrap();
     let lib = unwrap_lib_mut(guard.as_mut())?;
     Ok(lib.favorites.contains(item))
+}
+
+pub fn reindex(#[cfg(not(test))] mode: CacheMode) -> Result<(), Error> {
+    let config = match CONFIG.read().unwrap().clone() {
+        Some(config) => config.library.clone(),
+        None => return Err(Error::ConfigNotInitialized),
+    };
+
+    state::load(
+        config,
+        #[cfg(not(test))]
+        mode,
+    )
 }

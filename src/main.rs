@@ -144,7 +144,6 @@ fn main() {
             value_separators: ValueSeparators::new(settings.library.value_separators.get_values()),
             indexer: indexer::Config {
                 indexing_intensity: args.indexing_intensity.into(),
-                cache_mode: indexer::CacheMode::UseCache,
                 covers: covers::Config {
                     thumbnail_resolution: THUMBNAIL_SIZE as u32,
                     resolution: settings.library.cover_resolution,

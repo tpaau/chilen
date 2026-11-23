@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use chilen_backend::music_lib::indexer::covers::{self, CoverResolution};
+use chilen_backend::music_lib::indexer::{
+    CacheMode,
+    covers::{self, CoverResolution},
+};
 use dirs::home_dir;
 use iced::{Element, Task};
 use iced_core::text::IntoFragment;
@@ -14,7 +17,8 @@ use iced_widget::column;
 use log::{error, info, trace};
 
 use crate::gui::{
-    Chilen, SPACING_REGULAR, dialog, event_loop,
+    Chilen, SPACING_REGULAR, dialog,
+    event_loop::{self, library},
     font::{self, bold_text},
     formatter::format_long_duration,
     icons::{self},
@@ -222,12 +226,70 @@ fn value_separators<'a>(
     )
 }
 
+fn reload_section<'a>(
+    state: &'a Chilen,
+) -> (
+    Interaction<'a, event_loop::Message>,
+    Element<'a, event_loop::Message>,
+) {
+    (
+        Interaction::NonInteractive,
+        labeled_control(
+            "Reload library",
+            "Reload the music library to find new tracks",
+            &state.theme,
+            button(
+                button::Style::filled(&state.theme, Accent::Secondary),
+                button::Content::Full {
+                    icon: Icon::Text {
+                        text: icons::RESTART_ALT.into_fragment(),
+                        font: Some(icons::filled()),
+                    },
+                    label: "Reload library".into(),
+                },
+            )
+            .on_press(library::Message::Reload(CacheMode::UseCache).into()),
+            true,
+        ),
+    )
+}
+
+fn rescan_section<'a>(
+    state: &'a Chilen,
+) -> (
+    Interaction<'a, event_loop::Message>,
+    Element<'a, event_loop::Message>,
+) {
+    (
+        Interaction::NonInteractive,
+        labeled_control(
+            "Rescan library",
+            "Clear the cover cache and reload the music library (slower, but more complete)",
+            &state.theme,
+            button(
+                button::Style::filled(&state.theme, Accent::Secondary),
+                button::Content::Full {
+                    icon: Icon::Text {
+                        text: icons::RESET_IMAGE.into_fragment(),
+                        font: Some(icons::filled()),
+                    },
+                    label: "Rescan library".into(),
+                },
+            )
+            .on_press(library::Message::Reload(CacheMode::RebuildCache).into()),
+            true,
+        ),
+    )
+}
+
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
     let main_section = card_column(
         vec![
             source_picker(state),
             library_info(state),
             value_separators(state),
+            reload_section(state),
+            rescan_section(state),
         ],
         &state.theme,
     );

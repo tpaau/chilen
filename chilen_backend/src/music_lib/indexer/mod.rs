@@ -1,11 +1,10 @@
 pub mod covers;
 
 use std::{
-    collections::HashSet,
     num::NonZero,
     path::PathBuf,
     sync::{
-        Mutex, RwLock,
+        Mutex,
         atomic::{AtomicUsize, Ordering},
     },
 };
@@ -64,12 +63,15 @@ impl IndexingIntensity {
 #[cfg_attr(test, derive(Default))]
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Config {
-    pub cache_mode: CacheMode,
     pub indexing_intensity: IndexingIntensity,
     pub covers: covers::Config,
 }
 
-fn index_files(files: Vec<PathBuf>, config: music_lib::Config) -> Vec<Track> {
+fn index_files(
+    files: Vec<PathBuf>,
+    config: music_lib::Config,
+    #[cfg(not(test))] cache_mode: CacheMode,
+) -> Vec<Track> {
     let total = files.len();
     let mut tracks = Mutex::new(Vec::with_capacity(files.len()));
     let next_index = AtomicUsize::new(0);
@@ -77,6 +79,10 @@ fn index_files(files: Vec<PathBuf>, config: music_lib::Config) -> Vec<Track> {
     let last_sent = AtomicUsize::new(0);
 
     let report_every = (total / 100).max(1);
+
+    #[cfg(not(test))]
+    use std::{collections::HashSet, sync::RwLock};
+    #[cfg(not(test))]
     let covers_lookup_set: RwLock<HashSet<PathBuf>> = RwLock::new(HashSet::new());
 
     crate::send_event(crate::Event::LoadProgressChanged(
@@ -110,14 +116,21 @@ fn index_files(files: Vec<PathBuf>, config: music_lib::Config) -> Vec<Track> {
                         }
                     };
 
-                    let track =
-                        match Track::new(file.clone(), &tagged_file, &config, &covers_lookup_set) {
-                            Ok(track) => track,
-                            Err(e) => {
-                                warn!("Could not create a track struct: {e}");
-                                continue;
-                            }
-                        };
+                    let track = match Track::new(
+                        file.clone(),
+                        &tagged_file,
+                        &config,
+                        #[cfg(not(test))]
+                        cache_mode,
+                        #[cfg(not(test))]
+                        &covers_lookup_set,
+                    ) {
+                        Ok(track) => track,
+                        Err(e) => {
+                            warn!("Could not create a track struct: {e}");
+                            continue;
+                        }
+                    };
 
                     let done = completed.fetch_add(1, Ordering::Relaxed) + 1;
                     let should_send = last_sent
@@ -148,7 +161,10 @@ fn index_files(files: Vec<PathBuf>, config: music_lib::Config) -> Vec<Track> {
     tracks.into_inner().unwrap()
 }
 
-pub(crate) fn index(config: music_lib::Config) -> Result<Vec<Track>, Error> {
+pub(crate) fn index(
+    config: music_lib::Config,
+    #[cfg(not(test))] cache_mode: CacheMode,
+) -> Result<Vec<Track>, Error> {
     #[cfg(debug_assertions)]
     {
         warn!(
@@ -202,5 +218,10 @@ pub(crate) fn index(config: music_lib::Config) -> Result<Vec<Track>, Error> {
         })
         .collect();
 
-    Ok(index_files(files, config))
+    Ok(index_files(
+        files,
+        config,
+        #[cfg(not(test))]
+        cache_mode,
+    ))
 }

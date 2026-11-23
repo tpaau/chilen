@@ -1,27 +1,37 @@
+#[cfg(not(test))]
+use std::hash::{Hash, Hasher};
+#[cfg(not(test))]
+use std::io::Read;
+#[cfg(not(test))]
 use std::{
     collections::HashSet,
-    fs::{File, create_dir_all},
-    hash::{DefaultHasher, Hash, Hasher},
-    io::{Cursor, Read},
-    path::PathBuf,
-    sync::{Arc, LazyLock, RwLock},
+    fs::File,
+    hash::DefaultHasher,
+    io::Cursor,
+    sync::{Arc, RwLock},
 };
+use std::{fs::create_dir_all, path::PathBuf, sync::LazyLock};
 
+#[cfg(not(test))]
 use image::{ImageBuffer, ImageReader, Rgb, imageops::resize};
+#[cfg(not(test))]
 use lofty::{
     picture::{Picture, PictureType},
     tag::Tag,
 };
-use log::{error, warn};
+use log::error;
+#[cfg(not(test))]
+use log::warn;
 use serde::{Deserialize, Serialize};
 
-use crate::music_lib::{
-    CACHE_DIR,
-    indexer::{self, CacheMode},
-    state::Track,
-};
-
 pub use image::imageops::FilterType as CoverFilter;
+
+use crate::music_lib::CACHE_DIR;
+#[cfg(not(test))]
+use crate::music_lib::{
+    Track,
+    indexer::{self, CacheMode},
+};
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ImageFormat {
@@ -62,6 +72,7 @@ pub enum CoverResolution {
 }
 
 impl CoverResolution {
+    #[cfg(not(test))]
     pub(crate) fn maximum_resolution(self) -> Option<u32> {
         match self {
             CoverResolution::Low => Some(256),
@@ -215,6 +226,7 @@ impl std::fmt::Display for CoverError {
     }
 }
 
+#[cfg(not(test))]
 const FRONT_COVER_PRIORITY: [PictureType; 21] = [
     PictureType::CoverFront,
     PictureType::CoverBack,
@@ -315,6 +327,7 @@ pub(crate) static PLAYLIST_THUMBNAIL_CACHE_DIR: LazyLock<Result<PathBuf, CoverEr
         }
     });
 
+#[cfg(not(test))]
 fn pick_front_cover_or_replacement(pictures: &[Picture]) -> Result<&Picture, CoverError> {
     if pictures.is_empty() {
         return Err(CoverError::NoPictures);
@@ -331,9 +344,11 @@ fn pick_front_cover_or_replacement(pictures: &[Picture]) -> Result<&Picture, Cov
     Err(CoverError::NoSuitablePictures)
 }
 
+#[cfg(not(test))]
 pub(crate) fn get_track_cover(
     tag: &Tag,
     config: indexer::Config,
+    cache_mode: CacheMode,
     covers_lookup_set: &RwLock<HashSet<PathBuf>>,
 ) -> Result<Cover, CoverError> {
     let cover_cache = TRACK_COVER_CACHE_DIR.clone()?;
@@ -367,11 +382,11 @@ pub(crate) fn get_track_cover(
             },
         );
 
-    let cover_available = if config.cache_mode == CacheMode::UseCache
+    let cover_available = if cache_mode == CacheMode::UseCache
         && covers_lookup_set.read().unwrap().contains(&cover_path)
     {
         true
-    } else if config.cache_mode == CacheMode::UseCache && cover_path.is_file() {
+    } else if cache_mode == CacheMode::UseCache && cover_path.is_file() {
         covers_lookup_set
             .write()
             .unwrap()
@@ -417,11 +432,11 @@ pub(crate) fn get_track_cover(
         }
     };
 
-    let thumbnail_available = if config.cache_mode == CacheMode::UseCache
+    let thumbnail_available = if cache_mode == CacheMode::UseCache
         && covers_lookup_set.read().unwrap().contains(&thumbnail_path)
     {
         true
-    } else if config.cache_mode == CacheMode::UseCache && thumbnail_path.is_file() {
+    } else if cache_mode == CacheMode::UseCache && thumbnail_path.is_file() {
         covers_lookup_set
             .write()
             .unwrap()
@@ -471,6 +486,7 @@ pub(crate) fn get_track_cover(
     })
 }
 
+#[cfg(not(test))]
 fn get_unique_covers(tracks: &[Arc<Track>]) -> Vec<&Cover> {
     let mut covers: HashSet<&Cover> = HashSet::new();
     for track in tracks {
@@ -479,6 +495,7 @@ fn get_unique_covers(tracks: &[Arc<Track>]) -> Vec<&Cover> {
     covers.into_iter().collect()
 }
 
+#[cfg(not(test))]
 fn tile_2x2(images: [&ImageBuffer<Rgb<u8>, Vec<u8>>; 4]) -> ImageBuffer<Rgb<u8>, Vec<u8>> {
     let w = images.iter().map(|img| img.width()).max().unwrap();
     let h = images.iter().map(|img| img.height()).max().unwrap();
@@ -499,9 +516,11 @@ fn tile_2x2(images: [&ImageBuffer<Rgb<u8>, Vec<u8>>; 4]) -> ImageBuffer<Rgb<u8>,
     canvas
 }
 
+#[cfg(not(test))]
 pub(crate) fn get_playlist_cover(
     name: &str,
     config: indexer::Config,
+    cache_mode: CacheMode,
     tracks: &[Arc<Track>],
 ) -> Result<Cover, CoverError> {
     if tracks.is_empty() {
@@ -574,9 +593,7 @@ pub(crate) fn get_playlist_cover(
                 buffers.map(tile_2x2)
             });
 
-            let cover_available = if config.cache_mode == CacheMode::UseCache
-                && cover_path.is_file()
-            {
+            let cover_available = if cache_mode == CacheMode::UseCache && cover_path.is_file() {
                 true
             } else {
                 let image = match image.as_ref() {
@@ -613,7 +630,7 @@ pub(crate) fn get_playlist_cover(
             };
 
             let thumbnail_available =
-                if config.cache_mode == CacheMode::UseCache && thumbnail_path.is_file() {
+                if cache_mode == CacheMode::UseCache && thumbnail_path.is_file() {
                     true
                 } else {
                     let image = match image.as_ref() {

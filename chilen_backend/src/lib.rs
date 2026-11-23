@@ -18,6 +18,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::music_lib::{MusicLibrary, set_dirs, sorting::COLLATOR};
 
+#[cfg(not(test))]
+use crate::music_lib::indexer::CacheMode;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Config {
     /// A friendly name to identify the media player to users (eg: “VLC media player”).
@@ -80,6 +83,7 @@ pub enum Event {
 /// Chilen error type.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum Error {
+    ConfigNotInitialized,
     PathInaccessible(PathBuf),
     PathReadonly(PathBuf),
     NotADirectory(PathBuf),
@@ -233,6 +237,9 @@ impl std::fmt::Display for Error {
                 write!(f, "Track with id {hash} does not exist in the library")
             }
             Self::LibraryPathUnset => write!(f, "The path to the music library is not set"),
+            Self::ConfigNotInitialized => {
+                write!(f, "The backend configuration is not initizalized")
+            }
         }
     }
 }
@@ -280,7 +287,11 @@ pub fn init(config: Config) -> Result<mpsc::Receiver<Event>, Error> {
             send_event(Event::LoadProgressChanged(music_lib::Progress::Failed(e)));
             return;
         }
-        if let Err(e) = music_lib::load(config.library) {
+        if let Err(e) = music_lib::load(
+            config.library,
+            #[cfg(not(test))]
+            CacheMode::UseCache,
+        ) {
             error!("Could not load the music library: {e}");
             send_event(Event::LoadProgressChanged(music_lib::Progress::Failed(e)));
             return;

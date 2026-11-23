@@ -1,6 +1,8 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, thread};
 
-use chilen_backend::music_lib::{LibraryItem, Playlist, Track, toggle_favorite};
+use chilen_backend::music_lib::{
+    LibraryItem, Playlist, Track, indexer::CacheMode, toggle_favorite,
+};
 use dirs::home_dir;
 use iced::Task;
 use log::{debug, error};
@@ -27,6 +29,7 @@ pub enum Message {
         playlist: Arc<Playlist>,
         index: usize,
     },
+    Reload(CacheMode),
 }
 
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
@@ -115,6 +118,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 error!("{msg}");
                 state.dialog = crate::gui::dialog::Dialog::Error(msg);
             }
+        }
+        Message::Reload(cache_mode) => {
+            thread::spawn(move || chilen_backend::music_lib::reindex(cache_mode));
         }
     }
     Task::none()

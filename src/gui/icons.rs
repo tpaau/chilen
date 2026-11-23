@@ -65,6 +65,7 @@ pub static STAR: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe838).unwrap
 pub static RESTART_ALT: LazyLock<char> = LazyLock::new(|| char::from_u32(0xf053).unwrap());
 pub static ARROW_FORWARD: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe5c8).unwrap());
 pub static FOLDER: LazyLock<char> = LazyLock::new(|| char::from_u32(0xe2c7).unwrap());
+pub static RESET_IMAGE: LazyLock<char> = LazyLock::new(|| char::from_u32(0xf824).unwrap());
 
 pub const SIZE_SMALLER: f32 = 16.0;
 pub const SIZE_SMALL: f32 = 20.0;

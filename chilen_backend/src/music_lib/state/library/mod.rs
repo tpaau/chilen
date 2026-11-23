@@ -13,15 +13,12 @@ pub use lofty::tag::items::Timestamp;
 use log::{error, trace};
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use crate::music_lib::indexer::CacheMode;
+#[cfg(not(test))]
+use crate::music_lib::indexer::{CacheMode, covers::get_playlist_cover};
 use crate::{
-    COLLATOR, Error, Event, get_config,
+    COLLATOR, Error, Event,
     music_lib::{
-        indexer::{
-            self,
-            covers::{Cover, get_playlist_cover},
-        },
+        indexer::covers::Cover,
         sorting::{
             sort_albums, sort_albums_chronologically, sort_artists, sort_genres, sort_playlists,
             sort_tracks, sort_tracks_chronologically, sort_tracks_in_album,
@@ -395,7 +392,7 @@ impl MusicLibrary {
     pub(super) fn load(
         loaded: MusicLibraryStored,
         tracks: Vec<Track>,
-        config: indexer::Config,
+        #[cfg(not(test))] config: crate::music_lib::indexer::Config,
     ) -> Self {
         crate::send_event(Event::LoadProgressChanged(Progress::RestoringState));
 
@@ -405,7 +402,12 @@ impl MusicLibrary {
         lib.playlists_by_name = HashMap::with_capacity(loaded.playlists.len());
         lib.playlists_by_id = HashMap::with_capacity(loaded.playlists.len());
         for p in loaded.playlists {
-            let playlist = Arc::new(Playlist::load(&mut lib, p, config));
+            let playlist = Arc::new(Playlist::load(
+                &mut lib,
+                p,
+                #[cfg(not(test))]
+                config,
+            ));
             playlists.push(playlist.clone());
             lib.playlists_by_name
                 .insert(playlist.name.clone(), playlist.clone());
@@ -573,15 +575,18 @@ impl MusicLibrary {
         };
 
         let duration = tracks.iter().map(|t| t.duration).sum();
-        let config = get_config();
 
-        #[cfg(not(test))]
-        let cover =
-            get_playlist_cover(name, config.library.indexer, &tracks).unwrap_or(Cover::none());
-        #[cfg(test)]
-        let cover = if config.library.indexer.cache_mode != CacheMode::Disabled {
-            get_playlist_cover(name, config.library.indexer, &tracks).unwrap_or(Cover::none())
-        } else {
+        let cover = {
+            #[cfg(not(test))]
+            {
+                use crate::get_config;
+
+                let config = get_config();
+
+                get_playlist_cover(name, config.library.indexer, CacheMode::UseCache, &tracks)
+                    .unwrap_or(Cover::none())
+            }
+            #[cfg(test)]
             Cover::none()
         };
 

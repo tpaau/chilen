@@ -3,15 +3,12 @@ use std::{hash::Hash, sync::Arc, time::Duration};
 use log::warn;
 use serde::{Deserialize, Serialize};
 
-#[cfg(test)]
-use crate::music_lib::indexer::CacheMode;
+#[cfg(not(test))]
+use crate::music_lib::indexer;
 use crate::{
     Error,
     music_lib::{
-        indexer::{
-            self,
-            covers::{Cover, get_playlist_cover},
-        },
+        indexer::covers::Cover,
         state::{MusicLibrary, Track},
     },
 };
@@ -34,7 +31,7 @@ impl Playlist {
     pub(super) fn load(
         lib: &mut MusicLibrary,
         loaded: PlaylistStored,
-        config: indexer::Config,
+        #[cfg(not(test))] config: indexer::Config,
     ) -> Self {
         let result = lib.find_tracks_by_hashes(&loaded.track_hashes);
         if !result.unmatched.is_empty() {
@@ -46,13 +43,15 @@ impl Playlist {
         }
         let duration = result.matched.iter().map(|t| t.duration).sum();
 
-        #[cfg(not(test))]
-        let cover =
-            get_playlist_cover(&loaded.name, config, &result.matched).unwrap_or(Cover::none());
-        #[cfg(test)]
-        let cover = if config.cache_mode != CacheMode::Disabled {
-            get_playlist_cover(&loaded.name, config, &result.matched).unwrap_or(Cover::none())
-        } else {
+        let cover = {
+            #[cfg(not(test))]
+            {
+                use crate::music_lib::indexer::{CacheMode, covers::get_playlist_cover};
+
+                get_playlist_cover(&loaded.name, config, CacheMode::UseCache, &result.matched)
+                    .unwrap_or(Cover::none())
+            }
+            #[cfg(test)]
             Cover::none()
         };
 
