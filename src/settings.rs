@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use chilen_backend::music_lib::indexer::covers;
+use chilen_backend::music_lib::indexer::covers::{self, CoverResolution};
 use dirs::home_dir;
 use iced_m3::theme::Mode;
 use log::{debug, error, warn};
@@ -67,7 +67,7 @@ impl From<AppearanceSettings> for StoredAppearanceSettings {
 struct StoredLibrarySettings {
     library_source: PathBuf,
     value_separators: Vec<String>,
-    cover_quality: covers::Quality,
+    cover_resolution: CoverResolution,
     cover_format: covers::ImageFormat,
 }
 
@@ -76,7 +76,7 @@ impl From<LibrarySettings> for StoredLibrarySettings {
         Self {
             library_source: value.library_source,
             value_separators: value.value_separators,
-            cover_quality: value.cover_quality,
+            cover_resolution: value.cover_resolution,
             cover_format: value.cover_format,
         }
     }
@@ -161,7 +161,7 @@ pub struct LibrarySettings {
     pub library_source: PathBuf,
     /// Value separators used for splitting metadata of library items.
     pub value_separators: Vec<String>,
-    pub cover_quality: covers::Quality,
+    pub cover_resolution: CoverResolution,
     pub cover_format: covers::ImageFormat,
 }
 
@@ -170,7 +170,7 @@ impl Default for LibrarySettings {
         Self {
             library_source: audio_dir(),
             value_separators: vec![",".to_string(), "/".to_string(), ";".to_string()],
-            cover_quality: covers::Quality::default(),
+            cover_resolution: CoverResolution::default(),
             cover_format: covers::ImageFormat::default(),
         }
     }
@@ -181,7 +181,7 @@ impl From<StoredLibrarySettings> for LibrarySettings {
         Self {
             library_source: value.library_source,
             value_separators: value.value_separators,
-            cover_quality: value.cover_quality,
+            cover_resolution: value.cover_resolution,
             cover_format: value.cover_format,
         }
     }

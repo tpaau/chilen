@@ -147,7 +147,7 @@ fn main() {
                 cache_mode: indexer::CacheMode::UseCache,
                 covers: covers::Config {
                     thumbnail_resolution: THUMBNAIL_SIZE as u32,
-                    quality: settings.library.cover_quality,
+                    resolution: settings.library.cover_resolution,
                     format: settings.library.cover_format,
                     filter: covers::CoverFilter::Triangle,
                 },

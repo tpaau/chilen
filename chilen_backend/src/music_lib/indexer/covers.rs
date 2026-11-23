@@ -52,23 +52,23 @@ impl ImageFormat {
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum Quality {
+pub enum CoverResolution {
     Low,
     #[default]
-    Default,
+    Balanced,
     High,
     Lossless,
     Custom(u32),
 }
 
-impl Quality {
-    pub(crate) fn resolution(self) -> Option<u32> {
+impl CoverResolution {
+    pub(crate) fn maximum_resolution(self) -> Option<u32> {
         match self {
-            Quality::Low => Some(256),
-            Quality::Default => Some(512),
-            Quality::High => Some(1024),
-            Quality::Lossless => None,
-            Quality::Custom(pixels) => Some(pixels),
+            CoverResolution::Low => Some(256),
+            CoverResolution::Balanced => Some(512),
+            CoverResolution::High => Some(1024),
+            CoverResolution::Lossless => None,
+            CoverResolution::Custom(pixels) => Some(pixels),
         }
     }
 }
@@ -160,7 +160,7 @@ pub struct Config {
     pub format: ImageFormat,
     pub filter: CoverFilter,
     pub thumbnail_resolution: u32,
-    pub quality: Quality,
+    pub resolution: CoverResolution,
 }
 
 impl Default for Config {
@@ -169,7 +169,7 @@ impl Default for Config {
             format: ImageFormat::Png,
             filter: CoverFilter::Triangle,
             thumbnail_resolution: 40,
-            quality: Quality::default(),
+            resolution: CoverResolution::default(),
         }
     }
 }
@@ -385,7 +385,7 @@ pub(crate) fn get_track_cover(
             }
         };
 
-        let cover = match config.covers.quality.resolution() {
+        let cover = match config.covers.resolution.maximum_resolution() {
             Some(res) => {
                 if image.height() > res || image.height() > res {
                     resize(image, res, res, config.covers.filter)
@@ -586,7 +586,7 @@ pub(crate) fn get_playlist_cover(
                     }
                 };
 
-                let cover = match config.covers.quality.resolution() {
+                let cover = match config.covers.resolution.maximum_resolution() {
                     Some(res) => {
                         if image.height() > res && image.height() > res {
                             resize(image, res, res, config.covers.filter)

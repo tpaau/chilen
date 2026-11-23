@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use chilen_backend::music_lib::indexer::covers;
+use chilen_backend::music_lib::indexer::covers::{self, CoverResolution};
 use dirs::home_dir;
 use iced::{Element, Task};
 use iced_core::text::IntoFragment;
@@ -23,7 +23,7 @@ use crate::gui::{
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    SetCoverQuality(covers::Quality),
+    SetCoverResolution(CoverResolution),
     SetCoverFormat(covers::ImageFormat),
     PickSourceDirectory,
     SetSourceDirectory(Option<rfd::FileHandle>),
@@ -36,16 +36,16 @@ fn cover_quality_card<'a>(
     Element<'a, event_loop::Message>,
 ) {
     let buttons = [
-        ("Low", covers::Quality::Low),
-        ("Default", covers::Quality::Default),
-        ("High", covers::Quality::High),
-        ("Lossless", covers::Quality::Lossless),
+        ("Low", CoverResolution::Low),
+        ("Balanced", CoverResolution::Balanced),
+        ("High", CoverResolution::High),
+        ("Lossless", CoverResolution::Lossless),
     ]
     .into_iter()
-    .map(|(text, quality)| button_group::connected::Button {
+    .map(|(text, resolution)| button_group::connected::Button {
         content: button::Content::Label(text.into()),
-        on_press: Some(Message::SetCoverQuality(quality).into()),
-        selected: state.settings.library.cover_quality == quality,
+        on_press: Some(Message::SetCoverResolution(resolution).into()),
+        selected: state.settings.library.cover_resolution == resolution,
     })
     .collect();
 
@@ -227,9 +227,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
 
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
     match message {
-        Message::SetCoverQuality(quality) => {
-            if state.settings.library.cover_quality != quality {
-                state.settings.library.cover_quality = quality;
+        Message::SetCoverResolution(resolution) => {
+            if state.settings.library.cover_resolution != resolution {
+                state.settings.library.cover_resolution = resolution;
                 return Task::done(settings::Message::Apply.into());
             }
         }
