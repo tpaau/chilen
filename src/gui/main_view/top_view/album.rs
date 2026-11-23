@@ -184,22 +184,19 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
                 }
                 .into(),
                 toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                shuffle: Some(playback::Message::ShuffleAlbum {
-                    album: album.clone(),
-                    initial_position: Some(index),
-                }
-                .into()),
+                shuffle: Some(
+                    playback::Message::ShuffleAlbum {
+                        album: album.clone(),
+                        initial_position: Some(index),
+                    }
+                    .into(),
+                ),
                 add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
-                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
-                    track.clone(),
-                ])
-                .into(),
+                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
                 details: None,
                 remove: None,
-                toggle_menu: main_view::Message::TopView(
-                    top_view::Message::ToggleMenu(index),
-                )
-                .into(),
+                toggle_menu: main_view::Message::TopView(top_view::Message::ToggleMenu(index))
+                    .into(),
             },
             info: track_button::Info::Length,
             status: if highlighted_index

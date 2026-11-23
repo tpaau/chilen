@@ -50,17 +50,17 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         }
                         .into(),
                         toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                        shuffle: Some(playback::Message::ShuffleAllTracks {
-                            initial_position: Some(index),
-                        }
-                        .into()),
+                        shuffle: Some(
+                            playback::Message::ShuffleAllTracks {
+                                initial_position: Some(index),
+                            }
+                            .into(),
+                        ),
                         add_to_queue: Some(
                             playback::Message::AddTrackToQueue(track.clone()).into(),
                         ),
-                        add_to_playlist: dialog::Message::AddTracksToPlaylist(
-                            vec![track.clone()],
-                        )
-                        .into(),
+                        add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()])
+                            .into(),
                         details: None,
                         remove: None,
                         toggle_menu: main_view::Message::ToggleMenu(index).into(),

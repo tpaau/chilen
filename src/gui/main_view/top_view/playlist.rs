@@ -84,59 +84,55 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
     .height(Length::Shrink)
     .width(Length::Shrink);
 
-    let buttons =
-        {
-            let playlist = playlist.clone();
-            let favorite_item = playlist.clone().into();
-            let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+    let buttons = {
+        let playlist = playlist.clone();
+        let favorite_item = playlist.clone().into();
+        let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
 
-            let play_no_shuffle = playlist
-                .tracks
-                .is_empty()
-                .not()
-                .then_some(playback::Message::PlayPlaylistNoShuffle {
-                    playlist: playlist.clone(),
-                    initial_position: 0,
-                }
-                .into());
-            let shuffle = playlist
-                .tracks
-                .is_empty()
-                .not()
-                .then_some(playback::Message::ShufflePlaylist {
-                    playlist: playlist.clone(),
-                    initial_position: None,
-                }
-                .into());
+        let play_no_shuffle = playlist.tracks.is_empty().not().then_some(
+            playback::Message::PlayPlaylistNoShuffle {
+                playlist: playlist.clone(),
+                initial_position: 0,
+            }
+            .into(),
+        );
+        let shuffle = playlist.tracks.is_empty().not().then_some(
+            playback::Message::ShufflePlaylist {
+                playlist: playlist.clone(),
+                initial_position: None,
+            }
+            .into(),
+        );
 
-            horizontal_buttons(state, play_no_shuffle.clone(), shuffle.clone(), move || {
-                playlist_button::menu(
-                    state,
-                    is_favorite,
-                    playlist_button::Messages {
-                        play: play_no_shuffle.clone(),
-                        shuffle: shuffle.clone(),
-                        add_to_queue: playlist.tracks.is_empty().not().then_some(
-                            playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
-                        ),
-                        export: playlist.tracks.is_empty().not().then_some(
-                            library::Message::ExportPlaylist(playlist.clone()).into(),
-                        ),
-                        toggle_favorite: library::Message::ToggleFavorite(
-                            favorite_item.clone(),
-                        )
-                        .into(),
-                        rename: dialog::Message::RenamePlaylist {
-                            playlist: playlist.clone(),
-                            name: playlist.name.clone().into_string(),
-                        }
-                        .into(),
-                        delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
-                    },
-                )
-                .into()
-            })
-        };
+        horizontal_buttons(state, play_no_shuffle.clone(), shuffle.clone(), move || {
+            playlist_button::menu(
+                state,
+                is_favorite,
+                playlist_button::Messages {
+                    play: play_no_shuffle.clone(),
+                    shuffle: shuffle.clone(),
+                    add_to_queue: playlist
+                        .tracks
+                        .is_empty()
+                        .not()
+                        .then_some(playback::Message::AddPlaylistToQueue(playlist.clone()).into()),
+                    export: playlist
+                        .tracks
+                        .is_empty()
+                        .not()
+                        .then_some(library::Message::ExportPlaylist(playlist.clone()).into()),
+                    toggle_favorite: library::Message::ToggleFavorite(favorite_item.clone()).into(),
+                    rename: dialog::Message::RenamePlaylist {
+                        playlist: playlist.clone(),
+                        name: playlist.name.clone().into_string(),
+                    }
+                    .into(),
+                    delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
+                },
+            )
+            .into()
+        })
+    };
 
     let highlighted_index = state.player_state.as_ref().and_then(|p| {
         if let chilen_backend::playback::QueueSource::Playlist { name: pl_name } = &p.queue_source
@@ -171,26 +167,26 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
                     }
                     .into(),
                     toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                    shuffle: Some(playback::Message::ShufflePlaylist {
-                        playlist: playlist_cloned.clone(),
-                        initial_position: Some(index),
-                    }
-                    .into()),
+                    shuffle: Some(
+                        playback::Message::ShufflePlaylist {
+                            playlist: playlist_cloned.clone(),
+                            initial_position: Some(index),
+                        }
+                        .into(),
+                    ),
                     add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
-                    add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
-                        track.clone(),
-                    ])
-                    .into(),
+                    add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()])
+                        .into(),
                     details: None,
-                    remove: Some(library::Message::RemoveTrackFromPlaylist {
-                        playlist: playlist_cloned.clone(),
-                        index,
-                    }
-                    .into()),
-                    toggle_menu: main_view::Message::TopView(
-                        top_view::Message::ToggleMenu(index),
-                    )
-                    .into(),
+                    remove: Some(
+                        library::Message::RemoveTrackFromPlaylist {
+                            playlist: playlist_cloned.clone(),
+                            index,
+                        }
+                        .into(),
+                    ),
+                    toggle_menu: main_view::Message::TopView(top_view::Message::ToggleMenu(index))
+                        .into(),
                 },
                 info: track_button::Info::Artist,
                 status: if highlighted_index

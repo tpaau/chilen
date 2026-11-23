@@ -332,11 +332,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             .active(index)
             .mode(mode)
             .container_vertical_padding(navrail::ITEM_OFFSET)
-            .on_menu_pressed_maybe(
-                compact
-                    .not()
-                    .then_some(|_| Message::ToggleSideBar.into()),
-            ),
+            .on_menu_pressed_maybe(compact.not().then_some(|_| Message::ToggleSideBar.into())),
     )
     .style(|_| container::Style::default().background(state.theme.surface_container()));
 

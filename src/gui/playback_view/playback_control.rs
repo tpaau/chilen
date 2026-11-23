@@ -92,9 +92,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         .color(state.theme.on_surface_variant()),
                 )
                 .on_press(
-                    main_view::Message::TopView(top_view::Message::Navigate(
-                        TopView::Artist(a.clone()),
-                    ))
+                    main_view::Message::TopView(top_view::Message::Navigate(TopView::Artist(
+                        a.clone(),
+                    )))
                     .into(),
                 )
                 .interaction(iced::mouse::Interaction::Pointer)
@@ -173,9 +173,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
         match album {
             Some(album) => area.on_press(
-                main_view::Message::TopView(top_view::Message::Navigate(
-                    TopView::Album(album.clone()),
-                ))
+                main_view::Message::TopView(top_view::Message::Navigate(TopView::Album(
+                    album.clone(),
+                )))
                 .into(),
             ),
             None => area,
@@ -465,8 +465,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     text: icons::STAR.into_fragment(),
                     font: Some(icon_font),
                 }),
-                on_press: favorite_item
-                    .map(|f| library::Message::ToggleFavorite(f).into()),
+                on_press: favorite_item.map(|f| library::Message::ToggleFavorite(f).into()),
                 selected: is_favorite,
             }
         },

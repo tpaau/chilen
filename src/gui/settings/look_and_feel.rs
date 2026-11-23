@@ -57,9 +57,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             label: "Dark",
             selected: state.settings.appearance.theme_mode == Mode::Dark,
             on_press: (!state.settings.appearance.theme_auto_mode).then_some(
-                iced_m3::widget::Action::Direct(
-                    Message::SetDarkMode(Mode::Dark).into(),
-                ),
+                iced_m3::widget::Action::Direct(Message::SetDarkMode(Mode::Dark).into(),),
             )
         },
         ThemeModePreview {
@@ -67,9 +65,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             label: "Light",
             selected: state.settings.appearance.theme_mode == Mode::Light,
             on_press: (!state.settings.appearance.theme_auto_mode).then_some(
-                iced_m3::widget::Action::Direct(
-                    Message::SetDarkMode(Mode::Light).into(),
-                ),
+                iced_m3::widget::Action::Direct(Message::SetDarkMode(Mode::Light).into(),),
             )
         },
     ]

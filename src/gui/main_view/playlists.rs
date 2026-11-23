@@ -65,67 +65,64 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             }
         });
 
-        let content = VirtualList {
-            model: lib.playlists.iter().enumerate(),
-            delegate: Box::new(move |(index, playlist)| {
-                let favorite_item: LibraryItem = playlist.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+        let content =
+            VirtualList {
+                model: lib.playlists.iter().enumerate(),
+                delegate: Box::new(move |(index, playlist)| {
+                    let favorite_item: LibraryItem = playlist.clone().into();
+                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
 
-                PlaylistButton {
-                    state,
-                    playlist,
-                    press: main_view::Message::TopView(top_view::Message::Navigate(
-                        TopView::Playlist(playlist.clone()),
-                    ))
-                    .into(),
-                    toggle_menu: main_view::Message::ToggleMenu(index).into(),
-                    messages: playlist_button::Messages {
-                        play: playlist
-                            .tracks
-                            .is_empty()
-                            .not()
-                            .then_some(playback::Message::PlayPlaylist {
-                                playlist: playlist.clone(),
-                                initial_position: 0,
-                            }
-                            .into()),
-                        shuffle: playlist
-                            .tracks
-                            .is_empty()
-                            .not()
-                            .then_some(playback::Message::ShufflePlaylist {
-                                playlist: playlist.clone(),
-                                initial_position: None,
-                            }
-                            .into()),
-                        add_to_queue: playlist.tracks.is_empty().not().then_some(
-                            playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
-                        ),
-                        export: playlist.tracks.is_empty().not().then_some(
-                            library::Message::ExportPlaylist(playlist.clone()).into(),
-                        ),
-                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                        rename: dialog::Message::RenamePlaylist {
-                            playlist: playlist.clone(),
-                            name: playlist.name.clone().into_string(),
-                        }
+                    PlaylistButton {
+                        state,
+                        playlist,
+                        press: main_view::Message::TopView(top_view::Message::Navigate(
+                            TopView::Playlist(playlist.clone()),
+                        ))
                         .into(),
-                        delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
-                    },
-                    highlighted: highlighted_name
-                        .map(|name| name.as_str() == playlist.name.as_ref())
-                        .unwrap_or_default(),
-                    is_favorite,
-                    menu_opened: state.main_view.button_menu == Some(index),
-                }
-                .into()
-            }),
-            delegate_height: BUTTON_HEIGHT,
-            visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
-            list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-            on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
-            on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
-        };
+                        toggle_menu: main_view::Message::ToggleMenu(index).into(),
+                        messages: playlist_button::Messages {
+                            play: playlist.tracks.is_empty().not().then_some(
+                                playback::Message::PlayPlaylist {
+                                    playlist: playlist.clone(),
+                                    initial_position: 0,
+                                }
+                                .into(),
+                            ),
+                            shuffle: playlist.tracks.is_empty().not().then_some(
+                                playback::Message::ShufflePlaylist {
+                                    playlist: playlist.clone(),
+                                    initial_position: None,
+                                }
+                                .into(),
+                            ),
+                            add_to_queue: playlist.tracks.is_empty().not().then_some(
+                                playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
+                            ),
+                            export: playlist.tracks.is_empty().not().then_some(
+                                library::Message::ExportPlaylist(playlist.clone()).into(),
+                            ),
+                            toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                            rename: dialog::Message::RenamePlaylist {
+                                playlist: playlist.clone(),
+                                name: playlist.name.clone().into_string(),
+                            }
+                            .into(),
+                            delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
+                        },
+                        highlighted: highlighted_name
+                            .map(|name| name.as_str() == playlist.name.as_ref())
+                            .unwrap_or_default(),
+                        is_favorite,
+                        menu_opened: state.main_view.button_menu == Some(index),
+                    }
+                    .into()
+                }),
+                delegate_height: BUTTON_HEIGHT,
+                visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
+                list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
+                on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+                on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
+            };
 
         stack![
             iced_widget::scrollable(column![content, space().height(*TOOLBAR_OFFSET)])

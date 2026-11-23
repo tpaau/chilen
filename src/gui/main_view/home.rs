@@ -256,7 +256,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             *icons::SHUFFLE,
             "Shuffle",
             "Shuffle your tracks",
-            playback::Message::ShuffleAllTracks { initial_position: None }.into(),
+            playback::Message::ShuffleAllTracks {
+                initial_position: None,
+            }
+            .into(),
         );
 
         let playlist_text = if let Some(lib) = &state.library

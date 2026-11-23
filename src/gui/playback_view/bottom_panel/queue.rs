@@ -49,19 +49,13 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
                     messages: track_button::Messages {
                         play: playback_view::Message::PlayTrack(virtual_index).into(),
                         press: playback_view::Message::PlayTrack(virtual_index).into(),
-                        toggle_favorite: library::Message::ToggleFavorite(favorite_item)
-                            .into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
                         shuffle: None,
                         add_to_queue: None,
-                        add_to_playlist: dialog::Message::AddTracksToPlaylist(
-                            vec![track.clone()],
-                        )
-                        .into(),
+                        add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()])
+                            .into(),
                         details: None,
-                        remove: Some(playback_view::Message::RemoveFromQueue(
-                            virtual_index,
-                        )
-                        .into()),
+                        remove: Some(playback_view::Message::RemoveFromQueue(virtual_index).into()),
                         toggle_menu: playback_view::Message::ToggleMenu(virtual_index).into(),
                     },
                     info: track_button::Info::Artist,
@@ -80,12 +74,8 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
             delegate_height: BUTTON_HEIGHT,
             visibilities: &state.playback_view.visible_tracks,
             list: Box::new(|buttons| column(buttons).spacing(SPACING_SMALL).into()),
-            on_show: Box::new(|i| {
-                playback_view::Message::TrackButtonPoppedIn(i).into()
-            }),
-            on_hide: Box::new(|i| {
-                playback_view::Message::TrackButtonPoppedOut(i).into()
-            }),
+            on_show: Box::new(|i| playback_view::Message::TrackButtonPoppedIn(i).into()),
+            on_hide: Box::new(|i| playback_view::Message::TrackButtonPoppedOut(i).into()),
         }
         .into();
 

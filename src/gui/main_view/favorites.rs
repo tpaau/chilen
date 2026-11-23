@@ -104,32 +104,27 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         .into(),
                         toggle_menu: main_view::Message::ToggleMenu(index).into(),
                         messages: playlist_button::Messages {
-                            play: playlist
-                                .tracks
-                                .is_empty()
-                                .not()
-                                .then_some(playback::Message::PlayPlaylist {
+                            play: playlist.tracks.is_empty().not().then_some(
+                                playback::Message::PlayPlaylist {
                                     playlist: playlist.clone(),
                                     initial_position: index,
                                 }
-                                .into()),
-                            shuffle: playlist
-                                .tracks
-                                .is_empty()
-                                .not()
-                                .then_some(playback::Message::ShufflePlaylist {
+                                .into(),
+                            ),
+                            shuffle: playlist.tracks.is_empty().not().then_some(
+                                playback::Message::ShufflePlaylist {
                                     playlist: playlist.clone(),
                                     initial_position: None,
                                 }
-                                .into()),
+                                .into(),
+                            ),
                             add_to_queue: playlist.tracks.is_empty().not().then_some(
                                 playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
                             ),
                             export: playlist.tracks.is_empty().not().then_some(
                                 library::Message::ExportPlaylist(playlist.clone()).into(),
                             ),
-                            toggle_favorite: library::Message::ToggleFavorite(favorite_item)
-                                .into(),
+                            toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
                             rename: dialog::Message::RenamePlaylist {
                                 playlist: playlist.clone(),
                                 name: playlist.name.clone().into_string(),
@@ -183,25 +178,24 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                                 initial_position: index,
                             }
                             .into(),
-                            toggle_favorite: library::Message::ToggleFavorite(favorite_item)
+                            toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                            shuffle: Some(
+                                playback::Message::ShuffleFavoriteTracks {
+                                    initial_position: Some(index),
+                                }
                                 .into(),
-                            shuffle: Some(playback::Message::ShuffleFavoriteTracks {
-                                initial_position: Some(index),
-                            }
-                            .into()),
+                            ),
                             add_to_queue: Some(
                                 playback::Message::AddTrackToQueue(track.clone()).into(),
                             ),
-                            add_to_playlist: dialog::Message::AddTracksToPlaylist(
-                                vec![track.clone()],
-                            )
+                            add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
+                                track.clone(),
+                            ])
                             .into(),
                             details: None,
                             remove: None,
-                            toggle_menu: main_view::Message::ToggleMenu(
-                                index + track_offset,
-                            )
-                            .into(),
+                            toggle_menu: main_view::Message::ToggleMenu(index + track_offset)
+                                .into(),
                         },
                         info: track_button::Info::Artist,
                         status: if highlighted_index

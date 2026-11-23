@@ -171,8 +171,7 @@ fn horizontal_buttons<'a>(
                     .on_press(|p| {
                         menu_close(
                             p,
-                            main_view::Message::TopView(top_view::Message::CloseMainMenu)
-                                .into(),
+                            main_view::Message::TopView(top_view::Message::CloseMainMenu).into(),
                         )
                     }),
                     false,

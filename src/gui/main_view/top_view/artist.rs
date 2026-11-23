@@ -150,10 +150,8 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
                 .into(),
                 add_to_queue: playback::Message::AddAlbumToQueue(album.clone()).into(),
                 toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                toggle_menu: main_view::Message::TopView(
-                    top_view::Message::ToggleMenu(index),
-                )
-                .into(),
+                toggle_menu: main_view::Message::TopView(top_view::Message::ToggleMenu(index))
+                    .into(),
                 menu_opened: state.main_view.button_menu == Some(index),
                 is_favorite,
                 highlighted: highlighted_album_title
@@ -192,21 +190,20 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
                 }
                 .into(),
                 toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
-                shuffle: Some(playback::Message::ShuffleArtist {
-                    artist: artist.clone(),
-                    initial_position: Some(index),
-                }
-                .into()),
+                shuffle: Some(
+                    playback::Message::ShuffleArtist {
+                        artist: artist.clone(),
+                        initial_position: Some(index),
+                    }
+                    .into(),
+                ),
                 add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
-                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
-                    track.clone(),
-                ])
-                .into(),
+                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
                 details: None,
                 remove: None,
-                toggle_menu: main_view::Message::TopView(
-                    top_view::Message::ToggleMenu(index + artist.albums.len()),
-                )
+                toggle_menu: main_view::Message::TopView(top_view::Message::ToggleMenu(
+                    index + artist.albums.len(),
+                ))
                 .into(),
             },
             info: track_button::Info::Album,
