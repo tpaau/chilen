@@ -9,7 +9,7 @@ Project modules are managed in a
 
 The project has three main workspace members:
 - The root is a binary crate with that is a shell built around the Chilen backend
-    - [`chilen_backend`](https://tpaau.github.io/chilen/chilen_backend/) - Library crate that
+    - [`chilen_backend`](https://github.com/Chilen-dev/backend) - Library crate that
         manages the music library, audio playback, etc. Formerly `chilen_daemon`.
 
 

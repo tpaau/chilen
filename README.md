@@ -80,7 +80,7 @@ Please refer to the
 <a name="documentation"></a>
 ## Documentation
 
-[`chilen_backend`](https://tpaau.github.io/chilen/chilen_backend/) - The thing that manages the music library and audio playback, can be reused with different frontends (there may be a mobile port of Chilen someday maybe!!)
+[`chilen_backend`](https://github.com/Chilen-dev/backend) - The thing that manages the music library and audio playback, can be reused with different frontends (there may be a mobile port of Chilen someday maybe!!)
 
 Other projects related to Chilen:
 - [Iced MD3](https://github.com/ColdMaterial/iced_md3) - Implementation of the Material Design 3 system for [Iced](https://iced.rs/)

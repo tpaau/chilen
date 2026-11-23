@@ -13,12 +13,12 @@ serde = { version = "1.0.229", features = [ "derive" ] }
 dirs = "6.0.0"
 iced = { version = "0.14.0", features = [ "advanced", "image" ] }
 iced_widget = { version = "0.14.2" }
-chilen_backend = { path = "chilen_backend" }
+chilen_backend = { git = "https://github.com/Chilen-dev/backend" }
 chilen_widget = { path = "chilen_widget" }
 iced_m3 = { git = "https://github.com/ColdMaterial/iced_md3", branch = "14.0", features = [ "advanced", "pub-internal-const" ] }
 rfd = "0.17.2"
 iced_core = "0.14.0"
-icu = { version = "2.2.0", default-features = false }
+icu = { version = "2.4.0", default-features = false }
 sys-locale = "0.3.2"
 serde_json = "1.0.151"
 rand = "0.10.3"
@@ -44,6 +44,4 @@ macos = [ "cjk-fonts" ]
 codecs-full = [ "chilen_backend/codecs-full" ]
 
 [workspace]
-members = [
-  "chilen_backend", "chilen_widget",
-]
+members = [ "chilen_widget" ]
