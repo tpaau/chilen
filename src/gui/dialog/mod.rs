@@ -1,5 +1,6 @@
 mod add_tracks_to_playlist;
 mod loading;
+mod value_separators_editor;
 
 use std::{path::PathBuf, sync::Arc};
 
@@ -10,11 +11,14 @@ use iced_m3::{theme::ColorScheme, widget::dialog};
 use iced_widget::container;
 use log::{error, info, trace};
 
-use crate::gui::{
-    Chilen, ROUNDING_SMALL,
-    event_loop::{self, library},
-    font::{self, text},
-    settings,
+use crate::{
+    gui::{
+        Chilen, ROUNDING_SMALL,
+        event_loop::{self, library},
+        font::{self, text},
+        settings,
+    },
+    settings::ValueSeparators,
 };
 
 pub enum Dialog {
@@ -30,6 +34,7 @@ pub enum Dialog {
     AddTracksToPlaylist(Vec<Arc<Track>>),
     Loading(Option<Progress>),
     ResetSettings,
+    ValueSeparatorsEditor(ValueSeparators),
 }
 
 #[derive(Clone)]
@@ -45,6 +50,9 @@ pub enum Message {
     DeletePlaylist(Arc<Playlist>),
     AddTracksToPlaylist(Vec<Arc<Track>>),
     PlaylistNameEdited(String),
+    ShowValueSeparatorsEditor,
+    ValueSeparatorsEditor(value_separators_editor::ToggleSeparator),
+    ApplyValueSeparators,
     ShowError(String),
 }
 
@@ -94,6 +102,21 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::ShowError(e) => state.dialog = Dialog::Error(e),
+        Message::ShowValueSeparatorsEditor => {
+            state.dialog = Dialog::ValueSeparatorsEditor(state.settings.library.value_separators)
+        }
+        Message::ValueSeparatorsEditor(toggle_separator) => {
+            return value_separators_editor::update(state, toggle_separator);
+        }
+        Message::ApplyValueSeparators => {
+            if let Dialog::ValueSeparatorsEditor(separators) = state.dialog {
+                state.settings.library.value_separators = separators;
+                return Task::batch([
+                    Task::done(Message::Close.into()),
+                    Task::done(settings::Message::Apply.into()),
+                ]);
+            }
+        }
     }
     Task::none()
 }
@@ -177,15 +200,17 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                 false
             };
 
-            let maybe_message = name_ok.then_some(library::Message::ImportPlaylist(
-                if name_trimmed.is_empty() {
-                    None
-                } else {
-                    Some(name_trimmed.to_string())
-                },
-                handle.clone(),
-            )
-            .into());
+            let maybe_message = name_ok.then_some(
+                library::Message::ImportPlaylist(
+                    if name_trimmed.is_empty() {
+                        None
+                    } else {
+                        Some(name_trimmed.to_string())
+                    },
+                    handle.clone(),
+                )
+                .into(),
+            );
 
             dialog(
                 dialog::Style::new(&state.theme),
@@ -244,11 +269,13 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                     true
                 };
 
-            let maybe_message = name_ok.then_some(library::Message::RenamePlaylist {
-                playlist: playlist.clone(),
-                name: name.to_string(),
-            }
-            .into());
+            let maybe_message = name_ok.then_some(
+                library::Message::RenamePlaylist {
+                    playlist: playlist.clone(),
+                    name: name.to_string(),
+                }
+                .into(),
+            );
 
             dialog(
                 dialog::Style::new(&state.theme),
@@ -309,6 +336,24 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
             .title_font(font::bold())
             .title("Reset settings")
             .width((dialog::MIN_WIDTH + dialog::MAX_WIDTH) / 2.0)
+            .into(),
+        ),
+        Dialog::ValueSeparatorsEditor(local_state) => Some(
+            dialog(
+                dialog::Style::new(&state.theme),
+                value_separators_editor::view(state, local_state),
+                vec![
+                    cancel_button(&state.theme),
+                    action_button(
+                        &state.theme,
+                        Some(Message::ApplyValueSeparators.into()),
+                        "Apply".into(),
+                    ),
+                ],
+            )
+            .title_font(font::bold())
+            .title("Multi-value separators")
+            .width(400.0)
             .into(),
         ),
     }

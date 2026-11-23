@@ -141,7 +141,7 @@ fn main() {
                 .then_some(settings.playback.rewind_threshold),
         },
         library: music_lib::Config {
-            value_separators: ValueSeparators::new(settings.library.value_separators.clone()),
+            value_separators: ValueSeparators::new(settings.library.value_separators.get_values()),
             indexer: indexer::Config {
                 indexing_intensity: args.indexing_intensity.into(),
                 cache_mode: indexer::CacheMode::UseCache,

@@ -6,7 +6,9 @@ use iced::{Element, Task};
 use iced_core::text::IntoFragment;
 use iced_m3::{
     theme::{Accent, ColorScheme},
-    widget::{button, button_group, card::Interaction, connected_button_group, hybrid_icon::Icon},
+    widget::{
+        Action, button, button_group, card::Interaction, connected_button_group, hybrid_icon::Icon,
+    },
 };
 use iced_widget::column;
 use log::{error, info, trace};
@@ -17,7 +19,8 @@ use crate::gui::{
     formatter::format_long_duration,
     icons::{self},
     settings::{
-        self, Entry, Screen, TITLE_CONTENT_SPACE, card_column, labeled_control, table, title,
+        self, Entry, Screen, TITLE_CONTENT_SPACE, card_column, label_with_description,
+        labeled_control, table, title,
     },
 };
 
@@ -200,9 +203,32 @@ fn library_info<'a>(
     (Interaction::NonInteractive, library_stats)
 }
 
+fn value_separators<'a>(
+    state: &'a Chilen,
+) -> (
+    Interaction<'a, event_loop::Message>,
+    Element<'a, event_loop::Message>,
+) {
+    (
+        Interaction::Press(Action::Direct(
+            dialog::Message::ShowValueSeparatorsEditor.into(),
+        )),
+        label_with_description(
+            "Multi-value separators",
+            "Configure characters that denote multiple tag values",
+            &state.theme,
+            true,
+        ),
+    )
+}
+
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
     let main_section = card_column(
-        vec![source_picker(state), library_info(state)],
+        vec![
+            source_picker(state),
+            library_info(state),
+            value_separators(state),
+        ],
         &state.theme,
     );
 
@@ -230,13 +256,11 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
         Message::SetCoverResolution(resolution) => {
             if state.settings.library.cover_resolution != resolution {
                 state.settings.library.cover_resolution = resolution;
-                return Task::done(settings::Message::Apply.into());
             }
         }
         Message::SetCoverFormat(format) => {
             if state.settings.library.cover_format != format {
                 state.settings.library.cover_format = format;
-                return Task::done(settings::Message::Apply.into());
             }
         }
         Message::PickSourceDirectory => {
@@ -267,10 +291,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 }
 
                 state.settings.library.library_source = path;
-                return Task::done(settings::Message::Apply.into());
             }
             None => info!("Didn't get the handle, guessing the user cancelled the action"),
         },
     }
-    Task::none()
+    Task::done(settings::Message::Apply.into())
 }

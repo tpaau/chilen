@@ -66,7 +66,7 @@ impl From<AppearanceSettings> for StoredAppearanceSettings {
 #[derive(Serialize, Deserialize)]
 struct StoredLibrarySettings {
     library_source: PathBuf,
-    value_separators: Vec<String>,
+    value_separators: ValueSeparators,
     cover_resolution: CoverResolution,
     cover_format: covers::ImageFormat,
 }
@@ -153,14 +153,50 @@ impl From<StoredAppearanceSettings> for AppearanceSettings {
     }
 }
 
+/// Value separators used for splitting metadata of library items.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct ValueSeparators {
+    pub comma: bool,
+    pub semicolon: bool,
+    pub slash: bool,
+    pub plus: bool,
+    pub ampersand: bool,
+}
+
+impl Default for ValueSeparators {
+    fn default() -> Self {
+        Self {
+            comma: true,
+            semicolon: true,
+            slash: true,
+            plus: false,
+            ampersand: false,
+        }
+    }
+}
+
+impl ValueSeparators {
+    pub fn get_values(&self) -> Vec<String> {
+        [
+            (self.comma, ","),
+            (self.semicolon, ";"),
+            (self.slash, "/"),
+            (self.plus, "+"),
+            (self.ampersand, "&"),
+        ]
+        .into_iter()
+        .filter_map(|(enabled, value)| enabled.then_some(value.to_string()))
+        .collect()
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct LibrarySettings {
     /// The path to the music library directory.
     ///
     /// This will be changed to a dedicated `LibrarySource` struct in subsequent versions of Chilen.
     pub library_source: PathBuf,
-    /// Value separators used for splitting metadata of library items.
-    pub value_separators: Vec<String>,
+    pub value_separators: ValueSeparators,
     pub cover_resolution: CoverResolution,
     pub cover_format: covers::ImageFormat,
 }
@@ -169,7 +205,7 @@ impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
             library_source: audio_dir(),
-            value_separators: vec![",".to_string(), "/".to_string(), ";".to_string()],
+            value_separators: ValueSeparators::default(),
             cover_resolution: CoverResolution::default(),
             cover_format: covers::ImageFormat::default(),
         }

@@ -153,10 +153,10 @@ impl Default for State {
     }
 }
 
-pub(super) fn title<'a, Message>(
+pub(super) fn title<'a>(
     title: impl IntoFragment<'a>,
     theme: &(impl ColorScheme + ?Sized),
-) -> Element<'a, Message> {
+) -> Element<'a, event_loop::Message> {
     bold_text(title)
         .size(32.0)
         .line_height(Absolute(Pixels(32.0)))
@@ -164,33 +164,41 @@ pub(super) fn title<'a, Message>(
         .into()
 }
 
-pub(super) fn labeled_control<'a, Message>(
+pub(super) fn label_with_description<'a>(
     label: impl IntoFragment<'a>,
     description: impl IntoFragment<'a>,
     theme: &'a (impl ColorScheme + ?Sized),
-    widget: impl Into<Element<'a, Message>>,
     enabled: bool,
-) -> Element<'a, Message>
+) -> Element<'a, event_loop::Message>
+where
+    Message: 'a,
+{
+    let opacity = if enabled { 1.0 } else { 0.7 };
+    column![
+        text(label)
+            .size(font::SIZE_LARGE)
+            .color(theme.on_surface().scale_alpha(opacity)),
+        text(description)
+            .size(font::SIZE_REGULAR)
+            .color(theme.on_surface_variant().scale_alpha(opacity))
+    ]
+    .width(Length::Fill)
+    .spacing(SPACING_SMALLER)
+    .into()
+}
+
+pub(super) fn labeled_control<'a>(
+    label: impl IntoFragment<'a>,
+    description: impl IntoFragment<'a>,
+    theme: &'a (impl ColorScheme + ?Sized),
+    widget: impl Into<Element<'a, event_loop::Message>>,
+    enabled: bool,
+) -> Element<'a, event_loop::Message>
 where
     Message: 'a + Clone,
 {
-    let opacity = if enabled { 1.0 } else { 0.7 };
-    let content = vec![
-        column![
-            text(label)
-                .size(font::SIZE_LARGE)
-                .color(theme.on_surface().scale_alpha(opacity)),
-            text(description)
-                .size(font::SIZE_REGULAR)
-                .color(theme.on_surface_variant().scale_alpha(opacity))
-        ]
-        .width(Length::Fill)
-        .spacing(SPACING_SMALLER)
-        .into(),
-        widget.into(),
-    ];
-
-    row(content)
+    let content = label_with_description(label, description, theme, enabled);
+    row(vec![content, widget.into()])
         .spacing(SPACING_REGULAR)
         .align_y(Alignment::Center)
         .into()
