@@ -111,9 +111,7 @@ fn horizontal_buttons<'a>(
                     }),
                 )
                 .size(button_size)
-                .on_press(event_loop::Message::MainView(
-                    main_view::Message::TopView(top_view::Message::Unwind),
-                )),
+                .on_press(main_view::Message::TopView(top_view::Message::Unwind).into()),
                 true,
             ),
             GroupItem::new(
@@ -158,9 +156,9 @@ fn horizontal_buttons<'a>(
                         )
                         .size(button_size)
                         .selected(state.main_view.top_view.main_menu_opened)
-                        .on_press(event_loop::Message::MainView(main_view::Message::TopView(
-                            top_view::Message::OpenMainMenu,
-                        ))),
+                        .on_press(
+                            main_view::Message::TopView(top_view::Message::OpenMainMenu).into(),
+                        ),
                         {
                             let surface = Arc::clone(&menu_surface);
                             move || surface()
@@ -173,9 +171,8 @@ fn horizontal_buttons<'a>(
                     .on_press(|p| {
                         menu_close(
                             p,
-                            event_loop::Message::MainView(main_view::Message::TopView(
-                                top_view::Message::CloseMainMenu,
-                            )),
+                            main_view::Message::TopView(top_view::Message::CloseMainMenu)
+                                .into(),
                         )
                     }),
                     false,

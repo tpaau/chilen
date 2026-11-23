@@ -124,16 +124,18 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
 
     let favorite_item: LibraryItem = album.clone().into();
     let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
-    let play = Message::Playback(playback::Message::PlayAlbumNoShuffle {
+    let play: Message = playback::Message::PlayAlbumNoShuffle {
         album: album.clone(),
         initial_position: 0,
-    });
-    let shuffle = Message::Playback(playback::Message::ShuffleAlbum {
+    }
+    .into();
+    let shuffle: Message = playback::Message::ShuffleAlbum {
         album: album.clone(),
         initial_position: None,
-    });
-    let add_to_queue = Message::Playback(playback::Message::AddAlbumToQueue(album.clone()));
-    let toggle_favorite = Message::Library(library::Message::ToggleFavorite(favorite_item));
+    }
+    .into();
+    let add_to_queue: Message = playback::Message::AddAlbumToQueue(album.clone()).into();
+    let toggle_favorite: Message = library::Message::ToggleFavorite(favorite_item).into();
 
     let buttons = horizontal_buttons(
         state,
@@ -171,30 +173,33 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
             track: track.clone(),
             is_favorite,
             messages: track_button::Messages {
-                play: Message::Playback(playback::Message::PlayAlbumNoShuffle {
+                play: playback::Message::PlayAlbumNoShuffle {
                     album: album.clone(),
                     initial_position: index,
-                }),
-                press: Message::Playback(playback::Message::PlayAlbum {
+                }
+                .into(),
+                press: playback::Message::PlayAlbum {
                     album: album.clone(),
                     initial_position: index,
-                }),
-                toggle_favorite: Message::Library(library::Message::ToggleFavorite(favorite_item)),
-                shuffle: Some(Message::Playback(playback::Message::ShuffleAlbum {
+                }
+                .into(),
+                toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                shuffle: Some(playback::Message::ShuffleAlbum {
                     album: album.clone(),
                     initial_position: Some(index),
-                })),
-                add_to_queue: Some(Message::Playback(playback::Message::AddTrackToQueue(
+                }
+                .into()),
+                add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
+                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
                     track.clone(),
-                ))),
-                add_to_playlist: Message::Dialog(dialog::Message::AddTracksToPlaylist(vec![
-                    track.clone(),
-                ])),
+                ])
+                .into(),
                 details: None,
                 remove: None,
-                toggle_menu: Message::MainView(main_view::Message::TopView(
+                toggle_menu: main_view::Message::TopView(
                     top_view::Message::ToggleMenu(index),
-                )),
+                )
+                .into(),
             },
             info: track_button::Info::Length,
             status: if highlighted_index

@@ -41,27 +41,29 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     track: track.clone(),
                     is_favorite,
                     messages: track_button::Messages {
-                        play: Message::Playback(playback::Message::PlayAllTracksNoShuffle {
+                        play: playback::Message::PlayAllTracksNoShuffle {
                             initial_position: index,
-                        }),
-                        press: Message::Playback(playback::Message::PlayAllTracks {
+                        }
+                        .into(),
+                        press: playback::Message::PlayAllTracks {
                             initial_position: index,
-                        }),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
-                        shuffle: Some(Message::Playback(playback::Message::ShuffleAllTracks {
+                        }
+                        .into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                        shuffle: Some(playback::Message::ShuffleAllTracks {
                             initial_position: Some(index),
-                        })),
-                        add_to_queue: Some(Message::Playback(playback::Message::AddTrackToQueue(
-                            track.clone(),
-                        ))),
-                        add_to_playlist: Message::Dialog(dialog::Message::AddTracksToPlaylist(
+                        }
+                        .into()),
+                        add_to_queue: Some(
+                            playback::Message::AddTrackToQueue(track.clone()).into(),
+                        ),
+                        add_to_playlist: dialog::Message::AddTracksToPlaylist(
                             vec![track.clone()],
-                        )),
+                        )
+                        .into(),
                         details: None,
                         remove: None,
-                        toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
+                        toggle_menu: main_view::Message::ToggleMenu(index).into(),
                     },
                     info: track_button::Info::Artist,
                     status: if highlighted_index
@@ -80,8 +82,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             delegate_height: BUTTON_HEIGHT,
             visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
             list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-            on_show: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedIn(i))),
-            on_hide: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedOut(i))),
+            on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+            on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
         };
 
         iced_widget::scrollable(column![content, space().height(*TOOLBAR_OFFSET)])

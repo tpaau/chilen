@@ -46,9 +46,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         };
 
         mouse_area(preview)
-            .on_release(event_loop::Message::Settings(
-                gui::settings::Message::LookAndFeel(Message::SetTheme(i)),
-            ))
+            .on_release(Message::SetTheme(i).into())
             .interaction(iced::mouse::Interaction::Pointer)
             .into()
     });
@@ -59,9 +57,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             label: "Dark",
             selected: state.settings.appearance.theme_mode == Mode::Dark,
             on_press: (!state.settings.appearance.theme_auto_mode).then_some(
-                iced_m3::widget::Action::Direct(event_loop::Message::Settings(
-                    gui::settings::Message::LookAndFeel(Message::SetDarkMode(Mode::Dark))
-                ))
+                iced_m3::widget::Action::Direct(
+                    Message::SetDarkMode(Mode::Dark).into(),
+                ),
             )
         },
         ThemeModePreview {
@@ -69,17 +67,15 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             label: "Light",
             selected: state.settings.appearance.theme_mode == Mode::Light,
             on_press: (!state.settings.appearance.theme_auto_mode).then_some(
-                iced_m3::widget::Action::Direct(event_loop::Message::Settings(
-                    gui::settings::Message::LookAndFeel(Message::SetDarkMode(Mode::Light))
-                ))
+                iced_m3::widget::Action::Direct(
+                    Message::SetDarkMode(Mode::Light).into(),
+                ),
             )
         },
     ]
     .spacing(gui::settings::CARD_SPACING);
 
-    let toggle_message = event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-        Message::ToggleAutoTheme,
-    ));
+    let toggle_message: event_loop::Message = Message::ToggleAutoTheme.into();
 
     let auto_switch = (
         Interaction::Press(Action::Direct(toggle_message.clone())),
@@ -93,9 +89,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
         ),
     );
 
-    let toggle_message = event_loop::Message::Settings(gui::settings::Message::LookAndFeel(
-        Message::ToggleVibrantWidgets,
-    ));
+    let toggle_message: event_loop::Message = Message::ToggleVibrantWidgets.into();
     let vibrant_widgets_switch = (
         Interaction::Press(Action::Direct(toggle_message.clone())),
         labeled_control(
@@ -169,5 +163,5 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             state.settings.appearance.vibrant_widgets = !state.settings.appearance.vibrant_widgets;
         }
     }
-    Task::done(event_loop::Message::Settings(settings::Message::Apply))
+    Task::done(settings::Message::Apply.into())
 }

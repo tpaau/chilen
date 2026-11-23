@@ -65,7 +65,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 info
             },
             "Track".to_string(),
-            Message::Playback(playback::Message::PlayTrack(track.clone())),
+            playback::Message::PlayTrack(track.clone()).into(),
         ),
         LibraryItem::Playlist(playlist) => (
             playlist.name.clone().into_string(),
@@ -76,9 +76,8 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 format_long_duration(playlist.duration),
             ],
             "Playlist".to_string(),
-            Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
-                playlist.clone().into(),
-            ))),
+            main_view::Message::TopView(top_view::Message::Navigate(playlist.clone().into()))
+                .into(),
         ),
         LibraryItem::Album(album) => (
             album.title.clone().into_string(),
@@ -89,9 +88,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 format_date_maybe(album.date),
             ],
             "Album".to_string(),
-            Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
-                album.clone().into(),
-            ))),
+            main_view::Message::TopView(top_view::Message::Navigate(album.clone().into())).into(),
         ),
         LibraryItem::Artist(artist) => (
             artist.name.clone().into_string(),
@@ -102,9 +99,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 format_track_count(artist.tracks.len()),
             ],
             "Artist".to_string(),
-            Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
-                artist.clone().into(),
-            ))),
+            main_view::Message::TopView(top_view::Message::Navigate(artist.clone().into())).into(),
         ),
         LibraryItem::Genre(genre) => (
             genre.name.clone().into_string(),
@@ -115,9 +110,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 format_track_count(genre.tracks.len()),
             ],
             "Genre".to_string(),
-            Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
-                genre.clone().into(),
-            ))),
+            main_view::Message::TopView(top_view::Message::Navigate(genre.clone().into())).into(),
         ),
     };
 
@@ -263,9 +256,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             *icons::SHUFFLE,
             "Shuffle",
             "Shuffle your tracks",
-            Message::Playback(playback::Message::ShuffleAllTracks {
-                initial_position: None,
-            }),
+            playback::Message::ShuffleAllTracks { initial_position: None }.into(),
         );
 
         let playlist_text = if let Some(lib) = &state.library
@@ -286,7 +277,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             *icons::LIBRARY_MUSIC,
             "Your playlists",
             playlist_text,
-            Message::MainView(main_view::Message::SwitchTab(NavTab::Playlists)),
+            main_view::Message::SwitchTab(NavTab::Playlists).into(),
         );
 
         // TODO: Eq
@@ -388,9 +379,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         },
     )
     .size(*TITLE_BUTTON_SIZE)
-    .on_press(Message::MainView(main_view::Message::SwitchTab(
-        NavTab::Favorites,
-    )));
+    .on_press(main_view::Message::SwitchTab(NavTab::Favorites).into());
 
     let favorites_title = row![
         title(&state.theme, favorites_shape, favorites_icon, "Favorites"),

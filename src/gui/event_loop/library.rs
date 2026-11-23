@@ -84,9 +84,8 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                     .set_directory(home_dir().unwrap_or(PathBuf::from(".")))
                     .set_file_name(format!("{}.m3u8", playlist.name))
                     .save_file(),
-                |maybe_handle| Message::SaveExportedPlaylist(playlist, maybe_handle),
-            )
-            .map(event_loop::Message::Library);
+                |maybe_handle| Message::SaveExportedPlaylist(playlist, maybe_handle).into(),
+            );
         }
         Message::SaveExportedPlaylist(playlist, file_handle) => match file_handle {
             Some(handle) => {

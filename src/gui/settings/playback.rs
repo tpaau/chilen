@@ -37,10 +37,6 @@ fn get_rewind_value(duration: Duration) -> u64 {
     (duration.as_secs() - 4) * (REWIND_THRESHOLD_SLIDER_STEP_COUNT / 10)
 }
 
-fn playback_message(message: Message) -> event_loop::Message {
-    event_loop::Message::Settings(settings::Message::Playback(message))
-}
-
 impl State {
     /// The slider position currently shown: the in-flight value while dragging,
     /// otherwise the position corresponding to the stored threshold.
@@ -72,15 +68,13 @@ fn lyrics_errors_card<'a>(
     Element<'a, event_loop::Message>,
 ) {
     (
-        Interaction::Press(Action::Direct(playback_message(
-            Message::ToggleShowLyricsErrors,
-        ))),
+        Interaction::Press(Action::Direct(Message::ToggleShowLyricsErrors.into())),
         labeled_control(
             "Show lyrics errors",
             "Whether Chilen should show an error toast when the lyrics of the current song fail to parse.",
             &state.theme,
             switch(&state.theme, state.settings.playback.show_lyrics_errors)
-                .on_toggle(playback_message(Message::ToggleShowLyricsErrors)),
+                .on_toggle(Message::ToggleShowLyricsErrors.into()),
             true,
         ),
     )
@@ -93,9 +87,7 @@ fn rewind_threshold_card<'a>(
     Element<'a, event_loop::Message>,
 ) {
     (
-        Interaction::Press(Action::Direct(playback_message(
-            Message::ToggleRewindThreshold,
-        ))),
+        Interaction::Press(Action::Direct(Message::ToggleRewindThreshold.into())),
         labeled_control(
             "Rewind threshold",
             "When enabled, skipping backwards rewinds the current track to its start if it has been playing for longer than the threshold below, instead of going to the previous track.",
@@ -104,7 +96,7 @@ fn rewind_threshold_card<'a>(
                 &state.theme,
                 state.settings.playback.rewind_threshold_enabled,
             )
-            .on_toggle(playback_message(Message::ToggleRewindThreshold)),
+            .on_toggle(Message::ToggleRewindThreshold.into()),
             true,
         ),
     )
@@ -143,10 +135,10 @@ fn rewind_threshold_slider_card<'a>(
     let slider = slider(
         0.0..=(REWIND_THRESHOLD_SLIDER_STEP_COUNT as f32),
         position as f32,
-        |v| playback_message(Message::RewindThresholdSliderMoved(v as u64)),
+        |v| Message::RewindThresholdSliderMoved(v as u64).into(),
         style,
     )
-    .on_release(playback_message(Message::RewindThresholdSliderReleased));
+    .on_release(Message::RewindThresholdSliderReleased.into());
 
     // TODO: This is a workaround, slider currently doesn't have a disabled state
     let control: Element<'a, event_loop::Message> = if enabled {
@@ -180,12 +172,12 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
         Message::ToggleShowLyricsErrors => {
             state.settings.playback.show_lyrics_errors =
                 !state.settings.playback.show_lyrics_errors;
-            Task::done(event_loop::Message::Settings(settings::Message::Apply))
+            Task::done(settings::Message::Apply.into())
         }
         Message::ToggleRewindThreshold => {
             state.settings.playback.rewind_threshold_enabled =
                 !state.settings.playback.rewind_threshold_enabled;
-            Task::done(event_loop::Message::Settings(settings::Message::Apply))
+            Task::done(settings::Message::Apply.into())
         }
         Message::RewindThresholdSliderMoved(value) => {
             state
@@ -206,7 +198,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                     .playback
                     .rewind_threshold_slider_position = None;
             }
-            Task::done(event_loop::Message::Settings(settings::Message::Apply))
+            Task::done(settings::Message::Apply.into())
         }
     }
 }

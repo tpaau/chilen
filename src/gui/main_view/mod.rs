@@ -238,7 +238,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Home".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Home)),
+            on_press: Message::SwitchTab(NavTab::Home).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -251,7 +251,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Favorites".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Favorites)),
+            on_press: Message::SwitchTab(NavTab::Favorites).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -264,7 +264,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Playlists".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Playlists)),
+            on_press: Message::SwitchTab(NavTab::Playlists).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -277,7 +277,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Tracks".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Tracks)),
+            on_press: Message::SwitchTab(NavTab::Tracks).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -290,7 +290,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Albums".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Albums)),
+            on_press: Message::SwitchTab(NavTab::Albums).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -303,7 +303,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Artists".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Artists)),
+            on_press: Message::SwitchTab(NavTab::Artists).into(),
         },
         navrail::Item {
             icon_active: Icon::Text {
@@ -316,7 +316,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             },
             label: "Genres".into(),
             badge: None,
-            on_press: event_loop::Message::MainView(Message::SwitchTab(NavTab::Genres)),
+            on_press: Message::SwitchTab(NavTab::Genres).into(),
         },
     ];
 
@@ -335,7 +335,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
             .on_menu_pressed_maybe(
                 compact
                     .not()
-                    .then_some(|_| event_loop::Message::MainView(Message::ToggleSideBar)),
+                    .then_some(|_| Message::ToggleSideBar.into()),
             ),
     )
     .style(|_| container::Style::default().background(state.theme.surface_container()));
@@ -437,7 +437,7 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
                 .size(
                     (*TOOLBAR_BUTTON_SIZE).corner_radius(CornerRadius::medium().shape_morph(false))
                 )
-                .on_press(event_loop::Message::Settings(settings::Message::Open)),
+                .on_press(settings::Message::Open.into()),
             ]
             .align_y(Alignment::Center)
             .spacing(SPACING_REGULAR),

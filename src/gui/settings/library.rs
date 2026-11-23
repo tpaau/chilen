@@ -29,10 +29,6 @@ pub enum Message {
     SetSourceDirectory(Option<rfd::FileHandle>),
 }
 
-fn library_message(message: Message) -> event_loop::Message {
-    event_loop::Message::Settings(settings::Message::Library(message))
-}
-
 fn cover_quality_card<'a>(
     state: &'a Chilen,
 ) -> (
@@ -48,7 +44,7 @@ fn cover_quality_card<'a>(
     .into_iter()
     .map(|(text, quality)| button_group::connected::Button {
         content: button::Content::Label(text.into()),
-        on_press: Some(library_message(Message::SetCoverQuality(quality))),
+        on_press: Some(Message::SetCoverQuality(quality).into()),
         selected: state.settings.library.cover_quality == quality,
     })
     .collect();
@@ -83,7 +79,7 @@ fn cover_format_card<'a>(
     .into_iter()
     .map(|(text, format)| button_group::connected::Button {
         content: button::Content::Label(text.into()),
-        on_press: Some(library_message(Message::SetCoverFormat(format))),
+        on_press: Some(Message::SetCoverFormat(format).into()),
         selected: state.settings.library.cover_format == format,
     })
     .collect();
@@ -132,7 +128,7 @@ fn source_picker<'a>(
                 size.corner_radius.shape_morph = false;
                 size
             })
-            .on_press(library_message(Message::PickSourceDirectory)),
+            .on_press(Message::PickSourceDirectory.into()),
             true,
         ),
     )
@@ -234,13 +230,13 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
         Message::SetCoverQuality(quality) => {
             if state.settings.library.cover_quality != quality {
                 state.settings.library.cover_quality = quality;
-                return Task::done(event_loop::Message::Settings(settings::Message::Apply));
+                return Task::done(settings::Message::Apply.into());
             }
         }
         Message::SetCoverFormat(format) => {
             if state.settings.library.cover_format != format {
                 state.settings.library.cover_format = format;
-                return Task::done(event_loop::Message::Settings(settings::Message::Apply));
+                return Task::done(settings::Message::Apply.into());
             }
         }
         Message::PickSourceDirectory => {
@@ -248,7 +244,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 rfd::AsyncFileDialog::new()
                     .set_directory(home_dir().unwrap_or(PathBuf::from(".")))
                     .pick_folder(),
-                |handle| library_message(Message::SetSourceDirectory(handle)),
+                |handle| Message::SetSourceDirectory(handle).into(),
             );
         }
         Message::SetSourceDirectory(file_handle) => match file_handle {
@@ -260,22 +256,18 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 if !path.is_dir() {
                     let msg = format!("The picked library source {path:?} is not a directory");
                     error!("{msg}");
-                    return Task::done(event_loop::Message::Dialog(dialog::Message::ShowError(
-                        msg,
-                    )));
+                    return Task::done(dialog::Message::ShowError(msg).into());
                 }
 
                 if let Err(error) = std::fs::read_dir(&path) {
                     let msg =
                         format!("The picked library source {path:?} is not readable: {error}");
                     error!("{msg}");
-                    return Task::done(event_loop::Message::Dialog(dialog::Message::ShowError(
-                        msg,
-                    )));
+                    return Task::done(dialog::Message::ShowError(msg).into());
                 }
 
                 state.settings.library.library_source = path;
-                return Task::done(event_loop::Message::Settings(settings::Message::Apply));
+                return Task::done(settings::Message::Apply.into());
             }
             None => info!("Didn't get the handle, guessing the user cancelled the action"),
         },

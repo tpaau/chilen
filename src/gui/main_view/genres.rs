@@ -42,24 +42,23 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                 GenreButton {
                     state,
                     genre: genre.clone(),
-                    play: Message::Playback(playback::Message::PlayGenre {
+                    play: playback::Message::PlayGenre {
                         genre: genre.clone(),
                         initial_position: 0,
-                    }),
-                    press: Message::MainView(main_view::Message::TopView(
-                        top_view::Message::Navigate(TopView::Genre(genre.clone())),
-                    )),
-                    shuffle: Message::Playback(playback::Message::ShuffleGenre {
+                    }
+                    .into(),
+                    press: main_view::Message::TopView(top_view::Message::Navigate(
+                        TopView::Genre(genre.clone()),
+                    ))
+                    .into(),
+                    shuffle: playback::Message::ShuffleGenre {
                         genre: genre.clone(),
                         initial_position: None,
-                    }),
-                    add_to_queue: Message::Playback(playback::Message::AddGenreToQueue(
-                        genre.clone(),
-                    )),
-                    toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                        favorite_item,
-                    )),
-                    toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
+                    }
+                    .into(),
+                    add_to_queue: playback::Message::AddGenreToQueue(genre.clone()).into(),
+                    toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                    toggle_menu: main_view::Message::ToggleMenu(index).into(),
                     is_favorite,
                     highlighted,
                     menu_opened: state.main_view.button_menu == Some(index),
@@ -69,8 +68,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             delegate_height: BUTTON_HEIGHT,
             visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
             list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-            on_show: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedIn(i))),
-            on_hide: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedOut(i))),
+            on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+            on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
         };
 
         iced_widget::scrollable(column![content, space().height(*TOOLBAR_OFFSET)])

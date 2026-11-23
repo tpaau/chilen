@@ -91,9 +91,12 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         .size(font::SIZE_REGULAR)
                         .color(state.theme.on_surface_variant()),
                 )
-                .on_press(Message::MainView(main_view::Message::TopView(
-                    top_view::Message::Navigate(TopView::Artist(a.clone())),
-                )))
+                .on_press(
+                    main_view::Message::TopView(top_view::Message::Navigate(
+                        TopView::Artist(a.clone()),
+                    ))
+                    .into(),
+                )
                 .interaction(iced::mouse::Interaction::Pointer)
                 .into()
             })
@@ -169,9 +172,12 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         .interaction(iced::mouse::Interaction::Pointer);
 
         match album {
-            Some(album) => area.on_press(Message::MainView(main_view::Message::TopView(
-                top_view::Message::Navigate(TopView::Album(album.clone())),
-            ))),
+            Some(album) => area.on_press(
+                main_view::Message::TopView(top_view::Message::Navigate(
+                    TopView::Album(album.clone()),
+                ))
+                .into(),
+            ),
             None => area,
         }
         .into()
@@ -198,9 +204,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         supporting_text: None,
                         action: MenuAction::Message {
                             is_selected: false,
-                            on_press: Some(Action::Direct(Message::Dialog(
-                                dialog::Message::AddTracksToPlaylist(vec![track.clone()]),
-                            ))),
+                            on_press: Some(Action::Direct(
+                                dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
+                            )),
                         },
                     }),
                     menu::Item::Button(menu::button::Button {
@@ -227,9 +233,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             .into()
         },
         &state.theme,
-        current_track.is_some().then_some(Message::PlaybackView(
-            playback_view::Message::ToggleMainMenu,
-        )),
+        current_track
+            .is_some()
+            .then_some(playback_view::Message::ToggleMainMenu.into()),
     )
     .opened(current_track.is_some() && state.playback_view.main_menu_opened);
 
@@ -273,17 +279,16 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         0..=max_value,
         value,
         move |position| {
-            Message::PlaybackView(playback_view::Message::SeekSliderMoved(if max_value != 0 {
+            playback_view::Message::SeekSliderMoved(if max_value != 0 {
                 position as f32 / max_value as f32
             } else {
                 0.0
-            }))
+            })
+            .into()
         },
         slider::Style::new(&state.theme),
     )
-    .on_release(Message::PlaybackView(
-        playback_view::Message::SeekSliderReleased,
-    ));
+    .on_release(playback_view::Message::SeekSliderReleased.into());
 
     let player_position = track_duration
         .map(|d| {
@@ -335,7 +340,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         {
             let message_maybe = state.player_state.as_ref().and_then(|p| {
                 p.can_go_previous()
-                    .then_some(Message::PlaybackView(playback_view::Message::Previous))
+                    .then_some(playback_view::Message::Previous.into())
             });
             let is_some = message_maybe.is_some();
 
@@ -355,7 +360,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         {
             let message_maybe = state.player_state.as_ref().and_then(|p| {
                 p.can_toggle_playing()
-                    .then_some(Message::PlaybackView(playback_view::Message::TogglePlaying))
+                    .then_some(playback_view::Message::TogglePlaying.into())
             });
             let is_some = message_maybe.is_some();
 
@@ -382,7 +387,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         {
             let message_maybe = state.player_state.as_ref().and_then(|p| {
                 p.can_go_next()
-                    .then_some(Message::PlaybackView(playback_view::Message::Next))
+                    .then_some(playback_view::Message::Next.into())
             });
             let is_some = message_maybe.is_some();
 
@@ -405,7 +410,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         {
             let (message_maybe, selected) = match state.player_state.as_ref() {
                 Some(state) => (
-                    Some(Message::PlaybackView(playback_view::Message::ToggleShuffle)),
+                    Some(playback_view::Message::ToggleShuffle.into()),
                     state.shuffle_enabled(),
                 ),
                 None => (None, false),
@@ -424,7 +429,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             let message_maybe = state
                 .player_state
                 .as_ref()
-                .map(|_| Message::PlaybackView(playback_view::Message::ToggleLooping));
+                .map(|_| playback_view::Message::ToggleLooping.into());
             let (loop_button_icon, selected) = state
                 .player_state
                 .as_ref()
@@ -461,7 +466,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     font: Some(icon_font),
                 }),
                 on_press: favorite_item
-                    .map(|f| Message::Library(library::Message::ToggleFavorite(f))),
+                    .map(|f| library::Message::ToggleFavorite(f).into()),
                 selected: is_favorite,
             }
         },

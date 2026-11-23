@@ -57,7 +57,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                     .add_filter("M3U8 Playlist File", &["m3u", "m3u8"])
                     .set_directory(home_dir().unwrap_or(PathBuf::from(".")))
                     .pick_file(),
-                |handle| event_loop::Message::Dialog(Message::OpenPlaylistImportDialog(handle)),
+                |handle| Message::OpenPlaylistImportDialog(handle).into(),
             );
         }
         Message::OpenPlaylistImportDialog(handle) => match handle {
@@ -102,7 +102,7 @@ fn cancel_button(
     theme: &(impl ColorScheme + ?Sized),
 ) -> iced_m3::widget::dialog::Button<event_loop::Message> {
     iced_m3::widget::dialog::Button {
-        on_press: Some(event_loop::Message::Dialog(Message::Close)),
+        on_press: Some(Message::Close.into()),
         label: String::from("Cancel"),
         style: iced_m3::widget::button::Style::outlined(theme),
     }
@@ -132,9 +132,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
             };
 
             let maybe_message = if name_ok {
-                Some(event_loop::Message::Library(
-                    library::Message::CreatePlaylist(name_trimmed.to_string()),
-                ))
+                Some(library::Message::CreatePlaylist(name_trimmed.to_string()).into())
             } else {
                 None
             };
@@ -148,7 +146,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                 )
                 .error(!name_ok)
                 .with_label_text("Playlist name", state.theme.surface_container_high())
-                .on_input(|i| event_loop::Message::Dialog(Message::PlaylistNameEdited(i)))
+                .on_input(|i| Message::PlaylistNameEdited(i).into())
                 .on_submit_maybe(maybe_message.clone()),
                 vec![
                     cancel_button(&state.theme),
@@ -179,16 +177,15 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                 false
             };
 
-            let maybe_message = name_ok.then_some(event_loop::Message::Library(
-                library::Message::ImportPlaylist(
-                    if name_trimmed.is_empty() {
-                        None
-                    } else {
-                        Some(name_trimmed.to_string())
-                    },
-                    handle.clone(),
-                ),
-            ));
+            let maybe_message = name_ok.then_some(library::Message::ImportPlaylist(
+                if name_trimmed.is_empty() {
+                    None
+                } else {
+                    Some(name_trimmed.to_string())
+                },
+                handle.clone(),
+            )
+            .into());
 
             dialog(
                 dialog::Style::new(&state.theme),
@@ -199,7 +196,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                 )
                 .error(!name_ok)
                 .with_label_text("Playlist name", state.theme.surface_container_high())
-                .on_input(|i| event_loop::Message::Dialog(Message::PlaylistNameEdited(i)))
+                .on_input(|i| Message::PlaylistNameEdited(i).into())
                 .on_submit_maybe(maybe_message.clone()),
                 vec![
                     cancel_button(&state.theme),
@@ -229,7 +226,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                     .padding(8.0),
                 vec![action_button(
                     &state.theme,
-                    Some(event_loop::Message::Dialog(Message::Close)),
+                    Some(Message::Close.into()),
                     "Dismiss".to_string(),
                 )],
             )
@@ -247,19 +244,18 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                     true
                 };
 
-            let maybe_message = name_ok.then_some(event_loop::Message::Library(
-                library::Message::RenamePlaylist {
-                    playlist: playlist.clone(),
-                    name: name.to_string(),
-                },
-            ));
+            let maybe_message = name_ok.then_some(library::Message::RenamePlaylist {
+                playlist: playlist.clone(),
+                name: name.to_string(),
+            }
+            .into());
 
             dialog(
                 dialog::Style::new(&state.theme),
                 iced_m3::widget::text_input::<_, Message>("Playlist name", name, &state.theme)
                     .error(!name_ok)
                     .with_label_text("Playlist name", state.theme.surface_container_high())
-                    .on_input(|i| event_loop::Message::Dialog(Message::PlaylistNameEdited(i)))
+                    .on_input(|i| Message::PlaylistNameEdited(i).into())
                     .on_submit_maybe(maybe_message.clone()),
                 vec![
                     cancel_button(&state.theme),
@@ -283,9 +279,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                     cancel_button(&state.theme),
                     action_button(
                         &state.theme,
-                        Some(event_loop::Message::Library(
-                            library::Message::DeletePlaylist(playlist.clone()),
-                        )),
+                        Some(library::Message::DeletePlaylist(playlist.clone()).into()),
                         "Delete".to_string(),
                     ),
                 ],
@@ -307,7 +301,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                     cancel_button(&state.theme),
                     action_button(
                         &state.theme,
-                        Some(event_loop::Message::Settings(settings::Message::Reset)),
+                        Some(settings::Message::Reset.into()),
                         "Reset".into(),
                     ),
                 ],

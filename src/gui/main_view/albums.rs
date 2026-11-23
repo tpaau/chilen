@@ -48,24 +48,23 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         album_button::Info::TrackCount,
                         album_button::Info::ArtistCount,
                     ],
-                    play: Message::Playback(playback::Message::PlayAlbum {
+                    play: playback::Message::PlayAlbum {
                         album: album.clone(),
                         initial_position: 0,
-                    }),
-                    press: Message::MainView(main_view::Message::TopView(
-                        top_view::Message::Navigate(TopView::Album(album.clone())),
-                    )),
-                    shuffle: Message::Playback(playback::Message::ShuffleAlbum {
+                    }
+                    .into(),
+                    press: main_view::Message::TopView(top_view::Message::Navigate(
+                        TopView::Album(album.clone()),
+                    ))
+                    .into(),
+                    shuffle: playback::Message::ShuffleAlbum {
                         album: album.clone(),
                         initial_position: None,
-                    }),
-                    add_to_queue: Message::Playback(playback::Message::AddAlbumToQueue(
-                        album.clone(),
-                    )),
-                    toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                        favorite_item,
-                    )),
-                    toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
+                    }
+                    .into(),
+                    add_to_queue: playback::Message::AddAlbumToQueue(album.clone()).into(),
+                    toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                    toggle_menu: main_view::Message::ToggleMenu(index).into(),
                     menu_opened: state.main_view.button_menu == Some(index),
                     is_favorite,
                     highlighted,
@@ -75,8 +74,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             delegate_height: BUTTON_HEIGHT,
             visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
             list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-            on_show: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedIn(i))),
-            on_hide: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedOut(i))),
+            on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+            on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
         };
 
         iced_widget::scrollable(column![content, space().height(*TOOLBAR_OFFSET)])

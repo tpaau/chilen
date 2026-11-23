@@ -34,7 +34,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                 },
                 label: "Queue".into(),
                 badge: None,
-                on_press: Message::PlaybackView(playback_view::Message::OpenQueue),
+                on_press: playback_view::Message::OpenQueue.into(),
             },
             iced_m3::widget::navbar::Item {
                 icon_active: Icon::Text {
@@ -47,7 +47,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                 },
                 label: "Lyrics".into(),
                 badge: None,
-                on_press: Message::PlaybackView(playback_view::Message::OpenLyrics),
+                on_press: playback_view::Message::OpenLyrics.into(),
             },
         ],
     )

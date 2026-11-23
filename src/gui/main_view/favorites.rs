@@ -98,45 +98,44 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     PlaylistButton {
                         state,
                         playlist,
-                        press: Message::MainView(main_view::Message::TopView(
-                            top_view::Message::Navigate(TopView::Playlist(playlist.clone())),
-                        )),
-                        toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
+                        press: main_view::Message::TopView(top_view::Message::Navigate(
+                            TopView::Playlist(playlist.clone()),
+                        ))
+                        .into(),
+                        toggle_menu: main_view::Message::ToggleMenu(index).into(),
                         messages: playlist_button::Messages {
                             play: playlist
                                 .tracks
                                 .is_empty()
                                 .not()
-                                .then_some(Message::Playback(playback::Message::PlayPlaylist {
+                                .then_some(playback::Message::PlayPlaylist {
                                     playlist: playlist.clone(),
                                     initial_position: index,
-                                })),
+                                }
+                                .into()),
                             shuffle: playlist
                                 .tracks
                                 .is_empty()
                                 .not()
-                                .then_some(Message::Playback(playback::Message::ShufflePlaylist {
+                                .then_some(playback::Message::ShufflePlaylist {
                                     playlist: playlist.clone(),
                                     initial_position: None,
-                                })),
+                                }
+                                .into()),
                             add_to_queue: playlist.tracks.is_empty().not().then_some(
-                                Message::Playback(playback::Message::AddPlaylistToQueue(
-                                    playlist.clone(),
-                                )),
+                                playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
                             ),
-                            export: playlist.tracks.is_empty().not().then_some(Message::Library(
-                                library::Message::ExportPlaylist(playlist.clone()),
-                            )),
-                            toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                                favorite_item,
-                            )),
-                            rename: Message::Dialog(dialog::Message::RenamePlaylist {
+                            export: playlist.tracks.is_empty().not().then_some(
+                                library::Message::ExportPlaylist(playlist.clone()).into(),
+                            ),
+                            toggle_favorite: library::Message::ToggleFavorite(favorite_item)
+                                .into(),
+                            rename: dialog::Message::RenamePlaylist {
                                 playlist: playlist.clone(),
                                 name: playlist.name.clone().into_string(),
-                            }),
-                            delete: Message::Dialog(dialog::Message::DeletePlaylist(
-                                playlist.clone(),
-                            )),
+                            }
+                            .into(),
+                            delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                         },
                         highlighted: highlighted_name
                             .map(|name| name.as_str() == playlist.name.as_ref())
@@ -149,8 +148,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                 delegate_height: BUTTON_HEIGHT,
                 visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
                 list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-                on_show: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedIn(i))),
-                on_hide: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedOut(i))),
+                on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+                on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
             }
         });
 
@@ -176,33 +175,33 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         track: track.clone(),
                         is_favorite,
                         messages: track_button::Messages {
-                            play: Message::Playback(
-                                playback::Message::PlayFavoriteTracksNoShuffle {
-                                    initial_position: index,
-                                },
-                            ),
-                            press: Message::Playback(playback::Message::PlayFavoriteTracks {
+                            play: playback::Message::PlayFavoriteTracksNoShuffle {
                                 initial_position: index,
-                            }),
-                            toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                                favorite_item,
-                            )),
-                            shuffle: Some(Message::Playback(
-                                playback::Message::ShuffleFavoriteTracks {
-                                    initial_position: Some(index),
-                                },
-                            )),
-                            add_to_queue: Some(Message::Playback(
-                                playback::Message::AddTrackToQueue(track.clone()),
-                            )),
-                            add_to_playlist: Message::Dialog(dialog::Message::AddTracksToPlaylist(
+                            }
+                            .into(),
+                            press: playback::Message::PlayFavoriteTracks {
+                                initial_position: index,
+                            }
+                            .into(),
+                            toggle_favorite: library::Message::ToggleFavorite(favorite_item)
+                                .into(),
+                            shuffle: Some(playback::Message::ShuffleFavoriteTracks {
+                                initial_position: Some(index),
+                            }
+                            .into()),
+                            add_to_queue: Some(
+                                playback::Message::AddTrackToQueue(track.clone()).into(),
+                            ),
+                            add_to_playlist: dialog::Message::AddTracksToPlaylist(
                                 vec![track.clone()],
-                            )),
+                            )
+                            .into(),
                             details: None,
                             remove: None,
-                            toggle_menu: Message::MainView(main_view::Message::ToggleMenu(
+                            toggle_menu: main_view::Message::ToggleMenu(
                                 index + track_offset,
-                            )),
+                            )
+                            .into(),
                         },
                         info: track_button::Info::Artist,
                         status: if highlighted_index
@@ -228,10 +227,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     .unwrap_or(&[]),
                 list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
                 on_show: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedIn(track_offset + index))
+                    main_view::Message::ButtonPoppedIn(track_offset + index).into()
                 }),
                 on_hide: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedOut(track_offset + index))
+                    main_view::Message::ButtonPoppedOut(track_offset + index).into()
                 }),
             }
         });
@@ -260,26 +259,23 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             album_button::Info::TrackCount,
                             album_button::Info::ArtistCount,
                         ],
-                        play: Message::Playback(playback::Message::PlayAlbum {
+                        play: playback::Message::PlayAlbum {
                             album: album.clone(),
                             initial_position: 0,
-                        }),
-                        press: Message::MainView(main_view::Message::TopView(
-                            top_view::Message::Navigate(TopView::Album(album.clone())),
-                        )),
-                        shuffle: Message::Playback(playback::Message::ShuffleAlbum {
+                        }
+                        .into(),
+                        press: main_view::Message::TopView(top_view::Message::Navigate(
+                            TopView::Album(album.clone()),
+                        ))
+                        .into(),
+                        shuffle: playback::Message::ShuffleAlbum {
                             album: album.clone(),
                             initial_position: None,
-                        }),
-                        add_to_queue: Message::Playback(playback::Message::AddAlbumToQueue(
-                            album.clone(),
-                        )),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
-                        toggle_menu: Message::MainView(main_view::Message::ToggleMenu(
-                            index + album_offset,
-                        )),
+                        }
+                        .into(),
+                        add_to_queue: playback::Message::AddAlbumToQueue(album.clone()).into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                        toggle_menu: main_view::Message::ToggleMenu(index + album_offset).into(),
                         menu_opened: state.main_view.button_menu == Some(index + album_offset),
                         is_favorite,
                         highlighted,
@@ -296,10 +292,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     .unwrap_or(&[]),
                 list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
                 on_show: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedIn(album_offset + index))
+                    main_view::Message::ButtonPoppedIn(album_offset + index).into()
                 }),
                 on_hide: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedOut(album_offset + index))
+                    main_view::Message::ButtonPoppedOut(album_offset + index).into()
                 }),
             }
         });
@@ -324,26 +320,23 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     ArtistButton {
                         state,
                         artist: artist.clone(),
-                        play: Message::Playback(playback::Message::PlayArtist {
+                        play: playback::Message::PlayArtist {
                             artist: artist.clone(),
                             initial_position: 0,
-                        }),
-                        press: Message::MainView(main_view::Message::TopView(
-                            top_view::Message::Navigate(TopView::Artist(artist.clone())),
-                        )),
-                        shuffle: Message::Playback(playback::Message::ShuffleArtist {
+                        }
+                        .into(),
+                        press: main_view::Message::TopView(top_view::Message::Navigate(
+                            TopView::Artist(artist.clone()),
+                        ))
+                        .into(),
+                        shuffle: playback::Message::ShuffleArtist {
                             artist: artist.clone(),
                             initial_position: None,
-                        }),
-                        add_to_queue: Message::Playback(playback::Message::AddArtistToQueue(
-                            artist.clone(),
-                        )),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
-                        toggle_menu: Message::MainView(main_view::Message::ToggleMenu(
-                            index + artist_offset,
-                        )),
+                        }
+                        .into(),
+                        add_to_queue: playback::Message::AddArtistToQueue(artist.clone()).into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                        toggle_menu: main_view::Message::ToggleMenu(index + artist_offset).into(),
                         is_favorite,
                         highlighted,
                         vibrant: state.settings.appearance.vibrant_widgets,
@@ -361,10 +354,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     .unwrap_or(&[]),
                 list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
                 on_show: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedIn(artist_offset + index))
+                    main_view::Message::ButtonPoppedIn(artist_offset + index).into()
                 }),
                 on_hide: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedOut(artist_offset + index))
+                    main_view::Message::ButtonPoppedOut(artist_offset + index).into()
                 }),
             }
         });
@@ -389,26 +382,23 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     GenreButton {
                         state,
                         genre: genre.clone(),
-                        play: Message::Playback(playback::Message::PlayGenre {
+                        play: playback::Message::PlayGenre {
                             genre: genre.clone(),
                             initial_position: 0,
-                        }),
-                        press: Message::MainView(main_view::Message::TopView(
-                            top_view::Message::Navigate(TopView::Genre(genre.clone())),
-                        )),
-                        shuffle: Message::Playback(playback::Message::ShuffleGenre {
+                        }
+                        .into(),
+                        press: main_view::Message::TopView(top_view::Message::Navigate(
+                            TopView::Genre(genre.clone()),
+                        ))
+                        .into(),
+                        shuffle: playback::Message::ShuffleGenre {
                             genre: genre.clone(),
                             initial_position: None,
-                        }),
-                        add_to_queue: Message::Playback(playback::Message::AddGenreToQueue(
-                            genre.clone(),
-                        )),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
-                        toggle_menu: Message::MainView(main_view::Message::ToggleMenu(
-                            index + genre_offset,
-                        )),
+                        }
+                        .into(),
+                        add_to_queue: playback::Message::AddGenreToQueue(genre.clone()).into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                        toggle_menu: main_view::Message::ToggleMenu(index + genre_offset).into(),
                         is_favorite,
                         highlighted,
                         menu_opened: state.main_view.button_menu == Some(index + genre_offset),
@@ -425,10 +415,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     .unwrap_or(&[]),
                 list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
                 on_show: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedIn(genre_offset + index))
+                    main_view::Message::ButtonPoppedIn(genre_offset + index).into()
                 }),
                 on_hide: Box::new(move |index| {
-                    Message::MainView(main_view::Message::ButtonPoppedOut(genre_offset + index))
+                    main_view::Message::ButtonPoppedOut(genre_offset + index).into()
                 }),
             }
         });

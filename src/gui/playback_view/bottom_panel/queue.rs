@@ -47,27 +47,22 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
                     track: track.clone(),
                     is_favorite,
                     messages: track_button::Messages {
-                        play: Message::PlaybackView(playback_view::Message::PlayTrack(
-                            virtual_index,
-                        )),
-                        press: Message::PlaybackView(playback_view::Message::PlayTrack(
-                            virtual_index,
-                        )),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
+                        play: playback_view::Message::PlayTrack(virtual_index).into(),
+                        press: playback_view::Message::PlayTrack(virtual_index).into(),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item)
+                            .into(),
                         shuffle: None,
                         add_to_queue: None,
-                        add_to_playlist: Message::Dialog(dialog::Message::AddTracksToPlaylist(
+                        add_to_playlist: dialog::Message::AddTracksToPlaylist(
                             vec![track.clone()],
-                        )),
+                        )
+                        .into(),
                         details: None,
-                        remove: Some(Message::PlaybackView(
-                            playback_view::Message::RemoveFromQueue(virtual_index),
-                        )),
-                        toggle_menu: Message::PlaybackView(playback_view::Message::ToggleMenu(
+                        remove: Some(playback_view::Message::RemoveFromQueue(
                             virtual_index,
-                        )),
+                        )
+                        .into()),
+                        toggle_menu: playback_view::Message::ToggleMenu(virtual_index).into(),
                     },
                     info: track_button::Info::Artist,
                     status: if virtual_index < player_state.position {
@@ -86,10 +81,10 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
             visibilities: &state.playback_view.visible_tracks,
             list: Box::new(|buttons| column(buttons).spacing(SPACING_SMALL).into()),
             on_show: Box::new(|i| {
-                Message::PlaybackView(playback_view::Message::TrackButtonPoppedIn(i))
+                playback_view::Message::TrackButtonPoppedIn(i).into()
             }),
             on_hide: Box::new(|i| {
-                Message::PlaybackView(playback_view::Message::TrackButtonPoppedOut(i))
+                playback_view::Message::TrackButtonPoppedOut(i).into()
             }),
         }
         .into();

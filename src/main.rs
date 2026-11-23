@@ -106,7 +106,7 @@ fn main() {
         None => settings.library.library_source.clone(),
     };
     #[cfg(not(feature = "dev-opts"))]
-    let music_dir = settings.library.library_source;
+    let music_dir = settings.library.library_source.clone();
 
     let locale = match get_locale() {
         Some(l) => {

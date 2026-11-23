@@ -33,7 +33,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             fab_menu::Style::new(&state.theme, Accent::default()),
             vec![
                 iced_m3::widget::fab_menu::Item {
-                    on_press: Action::Direct(Message::Dialog(dialog::Message::ImportPlaylist)),
+                    on_press: Action::Direct(dialog::Message::ImportPlaylist.into()),
                     label: "Import playlist".into(),
                     icon: Icon::Text {
                         text: icons::UPLOAD_FILE.into_fragment(),
@@ -41,7 +41,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     },
                 },
                 iced_m3::widget::fab_menu::Item {
-                    on_press: Action::Direct(Message::Dialog(dialog::Message::CreatePlaylist)),
+                    on_press: Action::Direct(dialog::Message::CreatePlaylist.into()),
                     label: "New playlist".into(),
                     icon: Icon::Text {
                         text: icons::PLAYLIST_ADD.into_fragment(),
@@ -74,43 +74,43 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                 PlaylistButton {
                     state,
                     playlist,
-                    press: Message::MainView(main_view::Message::TopView(
-                        top_view::Message::Navigate(TopView::Playlist(playlist.clone())),
-                    )),
-                    toggle_menu: Message::MainView(main_view::Message::ToggleMenu(index)),
+                    press: main_view::Message::TopView(top_view::Message::Navigate(
+                        TopView::Playlist(playlist.clone()),
+                    ))
+                    .into(),
+                    toggle_menu: main_view::Message::ToggleMenu(index).into(),
                     messages: playlist_button::Messages {
                         play: playlist
                             .tracks
                             .is_empty()
                             .not()
-                            .then_some(Message::Playback(playback::Message::PlayPlaylist {
+                            .then_some(playback::Message::PlayPlaylist {
                                 playlist: playlist.clone(),
                                 initial_position: 0,
-                            })),
+                            }
+                            .into()),
                         shuffle: playlist
                             .tracks
                             .is_empty()
                             .not()
-                            .then_some(Message::Playback(playback::Message::ShufflePlaylist {
+                            .then_some(playback::Message::ShufflePlaylist {
                                 playlist: playlist.clone(),
                                 initial_position: None,
-                            })),
+                            }
+                            .into()),
                         add_to_queue: playlist.tracks.is_empty().not().then_some(
-                            Message::Playback(playback::Message::AddPlaylistToQueue(
-                                playlist.clone(),
-                            )),
+                            playback::Message::AddPlaylistToQueue(playlist.clone()).into(),
                         ),
-                        export: playlist.tracks.is_empty().not().then_some(Message::Library(
-                            library::Message::ExportPlaylist(playlist.clone()),
-                        )),
-                        toggle_favorite: Message::Library(library::Message::ToggleFavorite(
-                            favorite_item,
-                        )),
-                        rename: Message::Dialog(dialog::Message::RenamePlaylist {
+                        export: playlist.tracks.is_empty().not().then_some(
+                            library::Message::ExportPlaylist(playlist.clone()).into(),
+                        ),
+                        toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                        rename: dialog::Message::RenamePlaylist {
                             playlist: playlist.clone(),
                             name: playlist.name.clone().into_string(),
-                        }),
-                        delete: Message::Dialog(dialog::Message::DeletePlaylist(playlist.clone())),
+                        }
+                        .into(),
+                        delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                     },
                     highlighted: highlighted_name
                         .map(|name| name.as_str() == playlist.name.as_ref())
@@ -123,8 +123,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             delegate_height: BUTTON_HEIGHT,
             visibilities: state.main_view.visible.as_deref().unwrap_or(&[]),
             list: Box::new(|content| column(content).spacing(BUTTON_SPACING).into()),
-            on_show: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedIn(i))),
-            on_hide: Box::new(|i| Message::MainView(main_view::Message::ButtonPoppedOut(i))),
+            on_show: Box::new(|i| main_view::Message::ButtonPoppedIn(i).into()),
+            on_hide: Box::new(|i| main_view::Message::ButtonPoppedOut(i).into()),
         };
 
         stack![

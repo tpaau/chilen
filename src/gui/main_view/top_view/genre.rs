@@ -105,14 +105,16 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
 
     let buttons = {
         let genre = genre.clone();
-        let play_no_shuffle = Message::Playback(playback::Message::PlayGenreNoShuffle {
+        let play_no_shuffle: Message = playback::Message::PlayGenreNoShuffle {
             genre: genre.clone(),
             initial_position: 0,
-        });
-        let shuffle = Message::Playback(playback::Message::ShuffleGenre {
+        }
+        .into();
+        let shuffle: Message = playback::Message::ShuffleGenre {
             genre: genre.clone(),
             initial_position: None,
-        });
+        }
+        .into();
 
         horizontal_buttons(
             state,
@@ -127,8 +129,8 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
                     is_favorite,
                     play_no_shuffle.clone(),
                     shuffle.clone(),
-                    Message::Playback(playback::Message::AddGenreToQueue(genre.clone())),
-                    Message::Library(library::Message::ToggleFavorite(favorite_item)),
+                    playback::Message::AddGenreToQueue(genre.clone()).into(),
+                    library::Message::ToggleFavorite(favorite_item).into(),
                 )
                 .into()
             },
@@ -156,22 +158,26 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
                     album_button::Info::TrackCount,
                     album_button::Info::ArtistCount,
                 ],
-                play: Message::Playback(playback::Message::PlayAlbumNoShuffle {
+                play: playback::Message::PlayAlbumNoShuffle {
                     album: album.clone(),
                     initial_position: 0,
-                }),
-                press: Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
+                }
+                .into(),
+                press: main_view::Message::TopView(top_view::Message::Navigate(
                     super::TopView::Album(album.clone()),
-                ))),
-                shuffle: Message::Playback(playback::Message::ShuffleAlbum {
+                ))
+                .into(),
+                shuffle: playback::Message::ShuffleAlbum {
                     album: album.clone(),
                     initial_position: None,
-                }),
-                add_to_queue: Message::Playback(playback::Message::AddAlbumToQueue(album.clone())),
-                toggle_favorite: Message::Library(library::Message::ToggleFavorite(favorite_item)),
-                toggle_menu: Message::MainView(main_view::Message::TopView(
+                }
+                .into(),
+                add_to_queue: playback::Message::AddAlbumToQueue(album.clone()).into(),
+                toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                toggle_menu: main_view::Message::TopView(
                     top_view::Message::ToggleMenu(index),
-                )),
+                )
+                .into(),
                 menu_opened: state.main_view.button_menu == Some(index),
                 is_favorite,
                 highlighted: highlighted_album_title
@@ -211,24 +217,26 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
             ArtistButton {
                 state,
                 artist: artist.clone(),
-                play: Message::Playback(playback::Message::PlayArtistNoShuffle {
+                play: playback::Message::PlayArtistNoShuffle {
                     artist: artist.clone(),
                     initial_position: 0,
-                }),
-                press: Message::MainView(main_view::Message::TopView(top_view::Message::Navigate(
+                }
+                .into(),
+                press: main_view::Message::TopView(top_view::Message::Navigate(
                     super::TopView::Artist(artist.clone()),
-                ))),
-                shuffle: Message::Playback(playback::Message::ShuffleArtist {
+                ))
+                .into(),
+                shuffle: playback::Message::ShuffleArtist {
                     artist: artist.clone(),
                     initial_position: None,
-                }),
-                add_to_queue: Message::Playback(playback::Message::AddArtistToQueue(
-                    artist.clone(),
-                )),
-                toggle_favorite: Message::Library(library::Message::ToggleFavorite(favorite_item)),
-                toggle_menu: Message::MainView(main_view::Message::TopView(
+                }
+                .into(),
+                add_to_queue: playback::Message::AddArtistToQueue(artist.clone()).into(),
+                toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                toggle_menu: main_view::Message::TopView(
                     top_view::Message::ToggleMenu(index + genre.albums.len()),
-                )),
+                )
+                .into(),
                 is_favorite,
                 highlighted: highlighted_artist_name
                     .map(|name| name == artist.name.as_ref())
@@ -269,30 +277,33 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
             track: track.clone(),
             is_favorite,
             messages: track_button::Messages {
-                play: Message::Playback(playback::Message::PlayGenreNoShuffle {
+                play: playback::Message::PlayGenreNoShuffle {
                     genre: genre.clone(),
                     initial_position: index,
-                }),
-                press: Message::Playback(playback::Message::PlayGenre {
+                }
+                .into(),
+                press: playback::Message::PlayGenre {
                     genre: genre.clone(),
                     initial_position: index,
-                }),
-                toggle_favorite: Message::Library(library::Message::ToggleFavorite(favorite_item)),
-                shuffle: Some(Message::Playback(playback::Message::ShuffleGenre {
+                }
+                .into(),
+                toggle_favorite: library::Message::ToggleFavorite(favorite_item).into(),
+                shuffle: Some(playback::Message::ShuffleGenre {
                     genre: genre.clone(),
                     initial_position: Some(index),
-                })),
-                add_to_queue: Some(Message::Playback(playback::Message::AddTrackToQueue(
+                }
+                .into()),
+                add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
+                add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
                     track.clone(),
-                ))),
-                add_to_playlist: Message::Dialog(dialog::Message::AddTracksToPlaylist(vec![
-                    track.clone(),
-                ])),
+                ])
+                .into(),
                 details: None,
                 remove: None,
-                toggle_menu: Message::MainView(main_view::Message::TopView(
+                toggle_menu: main_view::Message::TopView(
                     top_view::Message::ToggleMenu(index + genre.albums.len() + genre.artists.len()),
-                )),
+                )
+                .into(),
             },
             info: track_button::Info::Artist,
             status: if highlighted_index

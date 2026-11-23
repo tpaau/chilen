@@ -43,6 +43,48 @@ pub enum Message {
     CloseMenus,
 }
 
+impl From<Event> for Message {
+    fn from(event: Event) -> Self {
+        Self::Event(event)
+    }
+}
+
+impl From<settings::Message> for Message {
+    fn from(message: settings::Message) -> Self {
+        Self::Settings(message)
+    }
+}
+
+impl From<playback::Message> for Message {
+    fn from(message: playback::Message) -> Self {
+        Self::Playback(message)
+    }
+}
+
+impl From<library::Message> for Message {
+    fn from(message: library::Message) -> Self {
+        Self::Library(message)
+    }
+}
+
+impl From<playback_view::Message> for Message {
+    fn from(message: playback_view::Message) -> Self {
+        Self::PlaybackView(message)
+    }
+}
+
+impl From<dialog::Message> for Message {
+    fn from(message: dialog::Message) -> Self {
+        Self::Dialog(message)
+    }
+}
+
+impl From<main_view::Message> for Message {
+    fn from(message: main_view::Message) -> Self {
+        Self::MainView(message)
+    }
+}
+
 fn backend_events_worker() -> impl Stream<Item = Event> {
     stream::channel(128, async |mut out| {
         let (sender, mut receiver) = mpsc::channel(128);
@@ -63,11 +105,11 @@ fn backend_events() -> Subscription<Event> {
 }
 
 fn theme_changes() -> Subscription<Message> {
-    iced::system::theme_changes().map(|t| Message::Event(Event::SystemThemeChanged(t)))
+    iced::system::theme_changes().map(|t| Event::SystemThemeChanged(t).into())
 }
 
 fn window_events() -> Subscription<Message> {
-    window::events().map(move |(id, event)| Message::Event(Event::Window { event, id }))
+    window::events().map(move |(id, event)| Event::Window { event, id }.into())
 }
 
 fn keyboard_shortcuts() -> Subscription<Message> {
@@ -93,7 +135,7 @@ fn keyboard_shortcuts() -> Subscription<Message> {
 
 pub(super) fn subscription() -> Subscription<Message> {
     Subscription::batch(vec![
-        backend_events().map(Message::Event),
+        backend_events().map(Message::from),
         window_events(),
         theme_changes(),
         keyboard_shortcuts(),

@@ -112,6 +112,24 @@ pub enum Message {
     Apply,
 }
 
+impl From<look_and_feel::Message> for event_loop::Message {
+    fn from(message: look_and_feel::Message) -> Self {
+        Self::Settings(Message::LookAndFeel(message))
+    }
+}
+
+impl From<playback::Message> for event_loop::Message {
+    fn from(message: playback::Message) -> Self {
+        Self::Settings(Message::Playback(message))
+    }
+}
+
+impl From<library::Message> for event_loop::Message {
+    fn from(message: library::Message) -> Self {
+        Self::Settings(Message::Library(message))
+    }
+}
+
 pub struct State {
     pub screen: Option<Screen>,
     pub(super) playback: playback::State,
@@ -351,7 +369,7 @@ pub(super) fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Mess
             button::Content::Label("Close".into()),
         )
         .size(*CLOSE_BUTTON_SIZE)
-        .on_press(event_loop::Message::Settings(Message::Close));
+        .on_press(Message::Close.into());
 
         let items = [
             Screen::LookAndFeel,
@@ -371,7 +389,7 @@ pub(super) fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Mess
             },
             badge: None,
             label: screen.label(),
-            on_press: event_loop::Message::Settings(Message::SwitchScreen(screen)),
+            on_press: Message::SwitchScreen(screen).into(),
         })
         .collect();
 
@@ -387,7 +405,7 @@ pub(super) fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Mess
                 },
                 label: "Reset settings".into(),
                 style: fab::Style::fab_tonal(&state.theme, Accent::Tertiary),
-                on_press: Action::Direct(event_loop::Message::Settings(Message::Reset)),
+                on_press: Action::Direct(Message::Reset.into()),
             })
             .container_vertical_padding(iced_m3::widget::navrail::ITEM_OFFSET)
             .active(active_index);

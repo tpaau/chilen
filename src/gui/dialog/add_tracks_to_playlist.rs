@@ -52,10 +52,11 @@ fn playlist_choice<'a>(
     .padding(BUTTON_PADDING)
     .width(Length::Fill)
     .interaction(card::Interaction::Press(iced_m3::widget::Action::Direct(
-        Message::Library(library::Message::AddTracksToPlaylist {
+        library::Message::AddTracksToPlaylist {
             tracks,
             playlist: playlist.clone(),
-        }),
+        }
+        .into(),
     )))
     .into()
 }
@@ -80,7 +81,7 @@ pub(super) fn view<'a>(state: &'a Chilen, tracks: Vec<Arc<Track>>) -> Element<'a
     .spacing(SPACING_SMALL);
 
     let buttons = vec![iced_m3::widget::dialog::Button {
-        on_press: Some(Message::Dialog(dialog::Message::Close)),
+        on_press: Some(dialog::Message::Close.into()),
         label: "Cancel".to_string(),
         style: iced_m3::widget::button::Style::outlined(&state.theme),
     }];
