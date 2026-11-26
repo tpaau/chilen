@@ -1,7 +1,9 @@
 use std::{
+    env::home_dir,
     fs::{File, read_to_string},
     io::{ErrorKind, Write},
     path::PathBuf,
+    process::exit,
     sync::LazyLock,
 };
 
@@ -31,6 +33,8 @@ struct StoredSettings {
     vibrant_widgets: bool,
     value_separator: String,
     show_lyrics_errors: bool,
+    #[serde(default)]
+    music_dir: Option<PathBuf>,
 }
 
 impl From<Settings> for StoredSettings {
@@ -42,6 +46,7 @@ impl From<Settings> for StoredSettings {
             vibrant_widgets: value.vibrant_widgets,
             value_separator: value.value_separator,
             show_lyrics_errors: value.show_lyrics_errors,
+            music_dir: value.music_dir,
         }
     }
 }
@@ -57,6 +62,7 @@ pub struct Settings {
     pub value_separator: String,
     /// Whether Chilen should display errors when it detects lyrics are synchronized but malformed.
     pub show_lyrics_errors: bool,
+    pub music_dir: Option<PathBuf>,
 }
 
 impl Default for Settings {
@@ -68,6 +74,7 @@ impl Default for Settings {
             vibrant_widgets: false,
             value_separator: ", ".to_string(),
             show_lyrics_errors: true,
+            music_dir: None,
         }
     }
 }
@@ -87,11 +94,31 @@ impl From<StoredSettings> for Settings {
             vibrant_widgets: value.vibrant_widgets,
             value_separator: value.value_separator,
             show_lyrics_errors: value.show_lyrics_errors,
+            music_dir: value.music_dir,
         }
     }
 }
 
 impl Settings {
+    pub fn default_music_dir() -> PathBuf {
+        dirs::audio_dir().unwrap_or_else(|| match home_dir() {
+            Some(mut dir) => {
+                dir.push("Music");
+                dir
+            }
+            None => {
+                error!("Could not get the path to the music directory");
+                exit(1);
+            }
+        })
+    }
+
+    pub fn resolved_music_dir(&self) -> PathBuf {
+        self.music_dir
+            .clone()
+            .unwrap_or_else(Self::default_music_dir)
+    }
+
     fn save(self) -> Result<(), String> {
         let settings: StoredSettings = self.into();
         let data = match serde_json::to_string_pretty(&settings) {

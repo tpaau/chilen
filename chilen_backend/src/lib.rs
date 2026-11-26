@@ -290,6 +290,39 @@ pub fn init(config: Config) -> Result<mpsc::Receiver<Event>, Error> {
     Ok(receiver)
 }
 
+/// Update the music library directory.
+pub fn set_music_dir(music_dir: PathBuf) -> Result<(), Error> {
+    let config = {
+        let guard = CONFIG.read().unwrap();
+        guard.as_ref().cloned().ok_or(Error::StateNotInitialized)?
+    };
+
+    if config.music_dir == music_dir {
+        return Ok(());
+    }
+
+    set_dirs(
+        config.data_dir.clone(),
+        config.cache_dir.clone(),
+        music_dir.clone(),
+    )?;
+
+    let mut new_config = (*config).clone();
+    new_config.music_dir = music_dir;
+    *CONFIG.write().unwrap() = Some(Arc::new(new_config.clone()));
+
+    let _ = playback::stop();
+
+    thread::spawn(move || {
+        if let Err(e) = music_lib::load(new_config.library) {
+            error!("Could not reload the music library: {e}");
+            send_event(Event::LoadProgressChanged(music_lib::Progress::Failed(e)));
+        }
+    });
+
+    Ok(())
+}
+
 // TODO: Should also acquire read locks to all important resources (eg. library) to make sure no
 // threads are writing anything to the drive.
 // It should also use a best-effort approach and close as much as possible

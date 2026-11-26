@@ -2,7 +2,6 @@ mod argparse;
 mod gui;
 pub mod settings;
 use std::{
-    env::home_dir,
     path::PathBuf,
     process::exit,
     sync::{Arc, LazyLock, RwLock, mpsc::Receiver},
@@ -78,23 +77,6 @@ fn cache_dir() -> PathBuf {
     }
 }
 
-// TODO: This should be user-configurable
-fn audio_dir() -> PathBuf {
-    match dirs::audio_dir() {
-        Some(dir) => dir,
-        None => match home_dir() {
-            Some(mut dir) => {
-                dir.push("Music");
-                dir
-            }
-            None => {
-                error!("Could not get the path to the music directory");
-                exit(1);
-            }
-        },
-    }
-}
-
 fn main() {
     thread::spawn(|| {
         let args = parse_args();
@@ -117,13 +99,15 @@ fn main() {
         let cache_dir = cache_dir();
         *CACHE_DIR.write().unwrap() = Some(cache_dir.clone());
 
+        let settings = settings::Settings::load().unwrap_or_default();
+
         #[cfg(feature = "dev-opts")]
         let music_dir = match args.music_dir_override {
             Some(dir) => dir,
-            None => audio_dir(),
+            None => settings.resolved_music_dir(),
         };
         #[cfg(not(feature = "dev-opts"))]
-        let music_dir = audio_dir();
+        let music_dir = settings.resolved_music_dir();
 
         let locale = match get_locale() {
             Some(l) => {
