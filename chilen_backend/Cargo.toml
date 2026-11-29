@@ -8,15 +8,6 @@ license = "MIT"
 [dependencies]
 lofty = "0.24.0"
 log = "0.4.33"
-
-rodio = {
-  # Using the master branch for OPUS support
-  git = "https://github.com/RustAudio/rodio",
-  # There's a regression after this commit causing audio popping for some files
-  rev = "d9a6366ea9ff118acb89a3a1cc25d4bae7d5181e",
-  default-features = false,
-  features = ["64bit", "playback", "recording", "dither"]
-}
 serde = { version = "1.0.228", features = ["derive"] }
 walkdir = "2.5.0"
 m3u8_rs = { git = "https://github.com/tpaau/m3u8_rs" }
@@ -27,6 +18,14 @@ pollster = "1.0.1"
 image = { version = "0.25.10", features = [ "serde" ] }
 icu = { version = "2.2.0", default-features = false, features = [ "serde", "compiled_data" ] }
 serde_json = "1.0.154"
+
+[dependencies.rodio]
+# Using the master branch for OPUS support
+git = "https://github.com/RustAudio/rodio"
+# There's a regression after this commit causing audio popping for some files
+rev = "d9a6366ea9ff118acb89a3a1cc25d4bae7d5181e"
+default-features = false
+features = ["64bit", "playback", "recording", "dither"]
 
 [features]
 mpris = [ "dep:mpris-server" ]
