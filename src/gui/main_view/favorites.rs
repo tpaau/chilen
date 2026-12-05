@@ -1,9 +1,6 @@
 use std::ops::Not;
 
-use chilen_backend::music_lib::{
-    LibraryItem, is_favorite,
-    sorting::{sort_albums, sort_artists, sort_genres, sort_playlists, sort_tracks},
-};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -50,8 +47,8 @@ fn section<'a>(
 }
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
-    if let Some(lib) = &state.library
-        && !lib.favorites.is_empty()
+    if let Ok(favorites) = state.backend.library.favorites()
+        && !favorites.is_empty()
     {
         let mut playlists = Vec::new();
         let mut tracks = Vec::new();
@@ -59,7 +56,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         let mut artists = Vec::new();
         let mut genres = Vec::new();
 
-        for item in &lib.favorites {
+        for item in favorites {
             match item {
                 LibraryItem::Playlist(p) => playlists.push(p),
                 LibraryItem::Track(t) => tracks.push(t),
@@ -69,11 +66,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             }
         }
 
-        sort_playlists(&mut playlists);
-        sort_tracks(&mut tracks);
-        sort_albums(&mut albums);
-        sort_artists(&mut artists);
-        sort_genres(&mut genres);
+        state.backend.sorter.sort_playlists(&mut playlists);
+        state.backend.sorter.sort_tracks(&mut tracks);
+        state.backend.sorter.sort_albums(&mut albums);
+        state.backend.sorter.sort_artists(&mut artists);
+        state.backend.sorter.sort_genres(&mut genres);
 
         let track_offset = playlists.len();
         let album_offset = track_offset + tracks.len();
@@ -81,23 +78,24 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         let genre_offset = artist_offset + artists.len();
 
         let playlists = playlists.is_empty().not().then_some({
-            let highlighted_name = state.player_state.as_ref().and_then(|p| {
-                if let chilen_backend::playback::QueueSource::Playlist { name } = &p.queue_source {
-                    Some(name)
-                } else {
-                    None
-                }
-            });
+            let highlighted_name = match state.backend.player.queue_source() {
+                QueueSource::Playlist { name } => Some(name),
+                _ => None,
+            };
 
             VirtualList {
                 model: playlists.into_iter().enumerate(),
                 delegate: Box::new(move |(index, playlist)| {
                     let favorite_item: LibraryItem = playlist.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
 
                     PlaylistButton {
                         state,
-                        playlist,
+                        playlist: playlist.clone(),
                         press: main_view::Message::TopView(top_view::Message::Navigate(
                             TopView::Playlist(playlist.clone()),
                         ))
@@ -133,6 +131,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                         },
                         highlighted: highlighted_name
+                            .as_ref()
                             .map(|name| name.as_str() == playlist.name.as_ref())
                             .unwrap_or_default(),
                         is_favorite,
@@ -150,21 +149,25 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
         let tracks = tracks.is_empty().not().then_some({
             // FIX: Won't work that
-            let highlighted_index = state.player_state.as_ref().and_then(|p| {
-                if let chilen_backend::playback::QueueSource::Custom { label } = &p.queue_source
-                    && label == ALL_FAVORITE_TRACKS_QUEUE_NAME
-                {
-                    p.real_track_index(p.position)
-                } else {
-                    None
-                }
-            });
+            let highlighted_index = match state.backend.player.queue_source() {
+                QueueSource::Custom { label } if label == ALL_FAVORITE_TRACKS_QUEUE_NAME => Some(
+                    state
+                        .backend
+                        .player
+                        .real_track_index(state.backend.player.queue_position()),
+                ),
+                _ => None,
+            };
 
             VirtualList {
                 model: tracks.into_iter().enumerate(),
                 delegate: Box::new(move |(index, track)| {
                     let favorite_item: LibraryItem = track.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
                     TrackButton {
                         state,
                         track: track.clone(),
@@ -199,7 +202,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         },
                         info: track_button::Info::Artist,
                         status: if highlighted_index
-                            .map(|highlighted| highlighted == index)
+                            .map(|highlighted| highlighted == Some(index))
                             .unwrap_or_default()
                         {
                             track_button::Status::Playing
@@ -230,22 +233,24 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         });
 
         let albums = albums.is_empty().not().then_some({
-            let highlighted_album_title = state.player_state.as_ref().and_then(|p| {
-                if let chilen_backend::playback::QueueSource::Album { title } = &p.queue_source {
-                    Some(title)
-                } else {
-                    None
-                }
-            });
+            let highlighted_title = match state.backend.player.queue_source() {
+                QueueSource::Album { title } => Some(title),
+                _ => None,
+            };
 
             VirtualList {
                 model: albums.into_iter().enumerate(),
                 delegate: Box::new(move |(index, album)| {
-                    let highlighted = highlighted_album_title
+                    let highlighted = highlighted_title
+                        .as_ref()
                         .map(|t| t == album.title.as_ref())
                         .unwrap_or_default();
                     let favorite_item: LibraryItem = album.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
                     AlbumButton {
                         state,
                         album: album.clone(),
@@ -295,22 +300,24 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         });
 
         let artists = artists.is_empty().not().then_some({
-            let highlighted_artist_name = state.player_state.as_ref().and_then(|p| {
-                if let chilen_backend::playback::QueueSource::Artist { name } = &p.queue_source {
-                    Some(name)
-                } else {
-                    None
-                }
-            });
+            let highlighted_name = match state.backend.player.queue_source() {
+                QueueSource::Artist { name } => Some(name),
+                _ => None,
+            };
 
             VirtualList {
                 model: artists.into_iter().enumerate(),
                 delegate: Box::new(move |(index, artist)| {
-                    let highlighted = highlighted_artist_name
+                    let highlighted = highlighted_name
+                        .as_ref()
                         .map(|name| name == artist.name.as_ref())
                         .unwrap_or_default();
                     let favorite_item: LibraryItem = artist.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
                     ArtistButton {
                         state,
                         artist: artist.clone(),
@@ -357,22 +364,24 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         });
 
         let genres = genres.is_empty().not().then_some({
-            let highlighted_genre_name = state.player_state.as_ref().and_then(|p| {
-                if let chilen_backend::playback::QueueSource::Genre { name } = &p.queue_source {
-                    Some(name)
-                } else {
-                    None
-                }
-            });
+            let highlighted_name = match state.backend.player.queue_source() {
+                QueueSource::Genre { name } => Some(name),
+                _ => None,
+            };
 
             VirtualList {
                 model: genres.into_iter().enumerate(),
                 delegate: Box::new(move |(index, genre)| {
-                    let highlighted = highlighted_genre_name
+                    let highlighted = highlighted_name
+                        .as_ref()
                         .map(|name| name == genre.name.as_ref())
                         .unwrap_or_default();
                     let favorite_item: LibraryItem = genre.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
                     GenreButton {
                         state,
                         genre: genre.clone(),

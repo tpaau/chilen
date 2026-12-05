@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-use chilen_backend::music_lib::{Album, Artist, Genre, LibraryItem, MusicLibrary, Playlist};
+use chilen_backend::music_lib::{Album, Artist, Genre, Library, LibraryItem, Playlist, TrackId};
 use jiff::Timestamp;
 use log::{debug, error, trace, warn};
 use rand::seq::SliceRandom;
@@ -70,32 +70,31 @@ impl From<RecentItem> for LibraryItem {
 }
 
 trait Storable<T>: Sized {
-    fn from_stored(lib: &MusicLibrary, stored: T) -> Option<Self>;
-    fn reload(self, lib: &MusicLibrary) -> Option<Self>;
+    fn from_stored(lib: &Library, stored: T) -> Option<Self>;
+    fn reload(self, lib: &Library) -> Option<Self>;
 }
 
 impl Storable<RecentItemStored> for RecentItem {
-    fn from_stored(lib: &MusicLibrary, stored: RecentItemStored) -> Option<Self> {
+    fn from_stored(lib: &Library, stored: RecentItemStored) -> Option<Self> {
         match stored {
-            RecentItemStored::Playlist(name) => lib
-                .find_playlist_by_name(&name)
-                .cloned()
-                .map(Self::Playlist),
-            RecentItemStored::Album(title) => lib.find_album(&title).cloned().map(Self::Album),
-            RecentItemStored::Artist(name) => lib.find_artist(&name).cloned().map(Self::Artist),
-            RecentItemStored::Genre(name) => lib.find_genre(&name).cloned().map(Self::Genre),
+            RecentItemStored::Playlist(name) => {
+                lib.find_playlist_by_name(&name).ok().map(Self::Playlist)
+            }
+            RecentItemStored::Album(title) => lib.find_album(&title).ok().map(Self::Album),
+            RecentItemStored::Artist(name) => lib.find_artist(&name).ok().map(Self::Artist),
+            RecentItemStored::Genre(name) => lib.find_genre(&name).ok().map(Self::Genre),
         }
     }
 
-    fn reload(self, lib: &MusicLibrary) -> Option<Self> {
+    fn reload(self, lib: &Library) -> Option<Self> {
         match self {
             RecentItem::Playlist(playlist) => lib
                 .find_playlist_by_id(playlist.id)
-                .cloned()
+                .ok()
                 .map(Self::Playlist),
-            RecentItem::Album(album) => lib.find_album(&album.title).cloned().map(Self::Album),
-            RecentItem::Artist(artist) => lib.find_artist(&artist.name).cloned().map(Self::Artist),
-            RecentItem::Genre(genre) => lib.find_genre(&genre.name).cloned().map(Self::Genre),
+            RecentItem::Album(album) => lib.find_album(&album.title).ok().map(Self::Album),
+            RecentItem::Artist(artist) => lib.find_artist(&artist.name).ok().map(Self::Artist),
+            RecentItem::Genre(genre) => lib.find_genre(&genre.name).ok().map(Self::Genre),
         }
     }
 }
@@ -119,9 +118,9 @@ impl From<RecentItem> for RecentItemStored {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 enum LibraryItemStored {
-    Track(u64),
+    Track(TrackId),
     Playlist(String),
     Album(String),
     Artist(String),
@@ -129,34 +128,28 @@ enum LibraryItemStored {
 }
 
 impl Storable<LibraryItemStored> for LibraryItem {
-    fn from_stored(lib: &MusicLibrary, stored: LibraryItemStored) -> Option<Self> {
+    fn from_stored(lib: &Library, stored: LibraryItemStored) -> Option<Self> {
         match stored {
-            LibraryItemStored::Track(hash) => {
-                lib.find_track_by_hash(hash).cloned().map(Self::Track)
+            LibraryItemStored::Track(id) => lib.find_track_by_id(id).ok().map(Self::Track),
+            LibraryItemStored::Playlist(name) => {
+                lib.find_playlist_by_name(&name).ok().map(Self::Playlist)
             }
-            LibraryItemStored::Playlist(name) => lib
-                .find_playlist_by_name(&name)
-                .cloned()
-                .map(Self::Playlist),
-            LibraryItemStored::Album(title) => lib.find_album(&title).cloned().map(Self::Album),
-            LibraryItemStored::Artist(name) => lib.find_artist(&name).cloned().map(Self::Artist),
-            LibraryItemStored::Genre(name) => lib.find_genre(&name).cloned().map(Self::Genre),
+            LibraryItemStored::Album(title) => lib.find_album(&title).ok().map(Self::Album),
+            LibraryItemStored::Artist(name) => lib.find_artist(&name).ok().map(Self::Artist),
+            LibraryItemStored::Genre(name) => lib.find_genre(&name).ok().map(Self::Genre),
         }
     }
 
-    fn reload(self, lib: &MusicLibrary) -> Option<Self> {
+    fn reload(self, lib: &Library) -> Option<Self> {
         match self {
-            Self::Track(track) => lib
-                .find_track_by_hash(track.hash_self())
-                .cloned()
-                .map(Self::Track),
+            Self::Track(track) => lib.find_track_by_id(track.track_id()).ok().map(Self::Track),
             Self::Playlist(playlist) => lib
                 .find_playlist_by_id(playlist.id)
-                .cloned()
+                .ok()
                 .map(Self::Playlist),
-            Self::Album(album) => lib.find_album(&album.title).cloned().map(Self::Album),
-            Self::Artist(artist) => lib.find_artist(&artist.name).cloned().map(Self::Artist),
-            Self::Genre(genre) => lib.find_genre(&genre.name).cloned().map(Self::Genre),
+            Self::Album(album) => lib.find_album(&album.title).ok().map(Self::Album),
+            Self::Artist(artist) => lib.find_artist(&artist.name).ok().map(Self::Artist),
+            Self::Genre(genre) => lib.find_genre(&genre.name).ok().map(Self::Genre),
         }
     }
 }
@@ -164,7 +157,7 @@ impl Storable<LibraryItemStored> for LibraryItem {
 impl From<LibraryItem> for LibraryItemStored {
     fn from(value: LibraryItem) -> Self {
         match value {
-            LibraryItem::Track(track) => Self::Track(track.hash_self()),
+            LibraryItem::Track(track) => Self::Track(track.track_id()),
             LibraryItem::Playlist(playlist) => Self::Playlist(playlist.name.clone().into_string()),
             LibraryItem::Album(album) => Self::Album(album.title.clone().into_string()),
             LibraryItem::Artist(artist) => Self::Artist(artist.name.clone().into_string()),
@@ -251,7 +244,7 @@ impl State {
         }
     }
 
-    fn restore_recent_items(&mut self, lib: &MusicLibrary, items: Vec<RecentItemStored>) {
+    fn restore_recent_items(&mut self, lib: &Library, items: Vec<RecentItemStored>) {
         trace!("Restoring recently played items");
 
         self.recent_items = items
@@ -261,46 +254,46 @@ impl State {
             .collect();
     }
 
-    fn restore_tracked_favorites(&mut self, lib: &MusicLibrary, items: Vec<RecentFavoriteStored>) {
+    fn restore_tracked_favorites(&mut self, lib: &Library, items: Vec<RecentFavoriteStored>) {
         trace!("Restoring tracked favorite items");
 
-        let stored_map: HashMap<LibraryItemStored, Option<Timestamp>> =
-            items.into_iter().map(|f| (f.item, f.shown_at)).collect();
+        if let Ok(favorites) = lib.favorites() {
+            let stored_map: HashMap<LibraryItemStored, Option<Timestamp>> =
+                items.into_iter().map(|f| (f.item, f.shown_at)).collect();
 
-        self.tracked_favorites = lib
-            .favorites
-            .clone()
-            .into_iter()
-            .map(|item| {
-                let stored_at = stored_map
-                    .get(&LibraryItemStored::from(item.clone()))
-                    .cloned()
-                    .unwrap_or(None);
+            self.tracked_favorites = favorites
+                .into_iter()
+                .map(|item| {
+                    let stored_at = stored_map
+                        .get(&LibraryItemStored::from(item.clone()))
+                        .cloned()
+                        .unwrap_or(None);
 
-                RecentFavorite {
-                    item,
-                    shown_at: stored_at,
-                }
-            })
-            .collect();
+                    RecentFavorite {
+                        item,
+                        shown_at: stored_at,
+                    }
+                })
+                .collect();
+        }
     }
 
-    fn sync_tracked_favorites(&mut self, lib: &MusicLibrary) {
-        let existing_map: HashMap<LibraryItem, Option<Timestamp>> = self
-            .tracked_favorites
-            .iter()
-            .map(|f| (f.item.clone(), f.shown_at))
-            .collect();
+    fn sync_tracked_favorites(&mut self, lib: &Library) {
+        if let Ok(favorites) = lib.favorites() {
+            let existing_map: HashMap<LibraryItem, Option<Timestamp>> = self
+                .tracked_favorites
+                .iter()
+                .map(|f| (f.item.clone(), f.shown_at))
+                .collect();
 
-        self.tracked_favorites = lib
-            .favorites
-            .clone()
-            .into_iter()
-            .map(|item| {
-                let shown_at = existing_map.get(&item).cloned().unwrap_or(None);
-                RecentFavorite { item, shown_at }
-            })
-            .collect();
+            self.tracked_favorites = favorites
+                .into_iter()
+                .map(|item| {
+                    let shown_at = existing_map.get(&item).cloned().unwrap_or(None);
+                    RecentFavorite { item, shown_at }
+                })
+                .collect();
+        }
     }
 
     fn refresh_shown_favorites(&mut self) {
@@ -323,43 +316,45 @@ impl State {
             .collect();
     }
 
-    pub fn repair_shown_favorites(&mut self, lib: &MusicLibrary) {
-        let current_favs: HashSet<&LibraryItem> = lib.favorites.iter().collect();
+    pub fn repair_shown_favorites(&mut self, lib: &Library) {
+        if let Ok(favorites) = lib.favorites() {
+            let current_favs: HashSet<&LibraryItem> = favorites.iter().collect();
 
-        self.shown_favorites
-            .retain(|f| current_favs.contains(&f.item));
+            self.shown_favorites
+                .retain(|f| current_favs.contains(&f.item));
 
-        if self.shown_favorites.len() < Self::MAX_RECENT_ITEMS {
-            let gap = Self::MAX_RECENT_ITEMS - self.shown_favorites.len();
+            if self.shown_favorites.len() < Self::MAX_RECENT_ITEMS {
+                let gap = Self::MAX_RECENT_ITEMS - self.shown_favorites.len();
 
-            let mut candidates: Vec<_> = self
-                .tracked_favorites
-                .clone()
-                .into_iter()
-                .filter(|tf| !self.shown_favorites.iter().any(|sf| sf.item == tf.item))
-                .collect();
-
-            candidates.sort_by_key(|f| f.shown_at);
-
-            let now = Timestamp::now();
-            for candidate in candidates.into_iter().take(gap) {
-                if let Some(master_fav) = self
+                let mut candidates: Vec<_> = self
                     .tracked_favorites
-                    .iter_mut()
-                    .find(|f| f.item == candidate.item)
-                {
-                    master_fav.shown_at = Some(now);
-                }
+                    .clone()
+                    .into_iter()
+                    .filter(|tf| !self.shown_favorites.iter().any(|sf| sf.item == tf.item))
+                    .collect();
 
-                self.shown_favorites.push(RecentFavorite {
-                    item: candidate.item.clone(),
-                    shown_at: Some(now),
-                });
+                candidates.sort_by_key(|f| f.shown_at);
+
+                let now = Timestamp::now();
+                for candidate in candidates.into_iter().take(gap) {
+                    if let Some(master_fav) = self
+                        .tracked_favorites
+                        .iter_mut()
+                        .find(|f| f.item == candidate.item)
+                    {
+                        master_fav.shown_at = Some(now);
+                    }
+
+                    self.shown_favorites.push(RecentFavorite {
+                        item: candidate.item.clone(),
+                        shown_at: Some(now),
+                    });
+                }
             }
         }
     }
 
-    fn refresh_recent_items(&mut self, lib: &MusicLibrary) {
+    fn refresh_recent_items(&mut self, lib: &Library) {
         trace!("Reloading the persistent state");
         let items = std::mem::take(&mut self.recent_items);
         self.recent_items = items.into_iter().flat_map(|i| i.reload(lib)).collect();
@@ -427,44 +422,52 @@ impl State {
 }
 
 pub fn library_loaded(state: &mut Chilen) {
-    if let Some(lib) = &state.library {
-        if state.persistent.recent_items.is_empty() {
-            let data = match read_to_string(STATE_FILE.clone()) {
-                Ok(data) => data,
-                Err(e) => {
-                    if e.kind() == ErrorKind::NotFound {
-                        warn!(
-                            "Failed to load app state because the state file was not found. This is normal if the app state hasn't been modified yet."
-                        );
-                    } else {
-                        error!("Failed to load app state: {e}");
-                    }
-                    return;
-                }
-            };
-
-            let stored_state: StoredState = match serde_json::from_str(&data) {
-                Ok(state) => state,
-                Err(e) => {
-                    error!("Failed to deserialize app state: {e}");
-                    return;
-                }
-            };
-
-            state
-                .persistent
-                .restore_recent_items(lib, stored_state.recent_items);
-            state
-                .persistent
-                .restore_tracked_favorites(lib, stored_state.tracked_favorites);
-            state.persistent.refresh_shown_favorites();
-        } else {
-            state.persistent.refresh_recent_items(lib);
-            state.persistent.sync_tracked_favorites(lib);
-            state.persistent.repair_shown_favorites(lib);
-        }
-        state.save_persistent();
+    if !state.backend.library.is_initialized() {
+        return;
     }
+
+    if state.persistent.recent_items.is_empty() {
+        let data = match read_to_string(STATE_FILE.clone()) {
+            Ok(data) => data,
+            Err(e) => {
+                if e.kind() == ErrorKind::NotFound {
+                    warn!(
+                        "Failed to load app state because the state file was not found. This is normal if the app state hasn't been modified yet."
+                    );
+                } else {
+                    error!("Failed to load app state: {e}");
+                }
+                return;
+            }
+        };
+
+        let stored_state: StoredState = match serde_json::from_str(&data) {
+            Ok(state) => state,
+            Err(e) => {
+                error!("Failed to deserialize app state: {e}");
+                return;
+            }
+        };
+
+        state
+            .persistent
+            .restore_recent_items(&state.backend.library, stored_state.recent_items);
+        state
+            .persistent
+            .restore_tracked_favorites(&state.backend.library, stored_state.tracked_favorites);
+        state.persistent.refresh_shown_favorites();
+    } else {
+        state
+            .persistent
+            .refresh_recent_items(&state.backend.library);
+        state
+            .persistent
+            .sync_tracked_favorites(&state.backend.library);
+        state
+            .persistent
+            .repair_shown_favorites(&state.backend.library);
+    }
+    state.save_persistent();
 }
 
 pub fn push_recent(state: &mut Chilen, item: impl Into<RecentItem>) {

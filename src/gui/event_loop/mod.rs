@@ -9,7 +9,9 @@ use iced::{
     keyboard::{self, key},
     stream, window,
 };
-use log::{error, trace};
+use log::error;
+#[cfg(feature = "mpris")]
+use log::trace;
 
 use crate::gui::{
     Chilen, EVENT_SENDER, LoadingState, WINDOW_MODE,
@@ -182,20 +184,22 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
         }
         Message::Event(event) => match event {
             Event::Backend(event) => match event {
-                chilen_backend::Event::LibraryChanged(lib) => {
+                chilen_backend::Event::LibraryChanged => {
                     state.loading_state = LoadingState::Loaded;
-                    state.library = Some(lib);
                     persistent_state::library_loaded(state);
                     main_view::reload(state);
                 }
                 chilen_backend::Event::LibraryLoadFailed(_) => {
                     state.loading_state = LoadingState::Failed
                 }
+                #[cfg(feature = "mpris")]
                 chilen_backend::Event::Quit => return window::latest().and_then(window::close),
+                #[cfg(feature = "mpris")]
                 chilen_backend::Event::Raise => {
                     trace!("Raising!");
                     return window::latest().and_then(window::gain_focus);
                 }
+                #[cfg(feature = "mpris")]
                 chilen_backend::Event::SetFullscreen(fullscreen) => {
                     return window::latest().and_then(move |id| {
                         window::set_mode(
@@ -220,7 +224,16 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
                     }
                     _ => state.dialog = crate::gui::dialog::Dialog::Loading(Some(progress)),
                 },
-                chilen_backend::Event::Playback(event) => playback_view::handle_event(state, event),
+                chilen_backend::Event::PlayerStateChanged => {
+                    // Keep the queue visibility mask sized to the queue (the old
+                    // `StateInitialized`/`TracksChanged` events did this). Rows past the old
+                    // length start hidden and are revealed by `TrackButtonPoppedIn`.
+                    let len = state.backend.player.tracks().len();
+                    state.playback_view.visible_tracks.resize(len, false);
+                    playback_view::confirm_seek(state);
+                }
+                chilen_backend::Event::CoverExtracted | chilen_backend::Event::CoverCachePurged => {
+                }
             },
             Event::Window { event, id } => {
                 return match event {

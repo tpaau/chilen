@@ -19,11 +19,11 @@ check:
 	cargo deny check
 
 loc:
-	cloc src/ chilen_backend/src/ chilen_widget/src/
+	cloc src/ chilen_widget/src/
 
 clean-cache:
 	rm -rf ~/.cache/chilen/
 
-clean-dirs:
+destructive-clean-data:
 	just clean-cache
 	rm -rf ~/.local/share/chilen/

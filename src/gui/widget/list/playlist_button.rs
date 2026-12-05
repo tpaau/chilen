@@ -176,7 +176,7 @@ where
     Message: Clone,
 {
     pub state: &'a Chilen,
-    pub playlist: &'a Arc<Playlist>,
+    pub playlist: Arc<Playlist>,
     pub press: Message,
     pub toggle_menu: Message,
     pub messages: Messages<Message>,
@@ -198,7 +198,7 @@ where
             font::regular()
         };
         let title = marquee(
-            text(value.playlist.name.as_ref())
+            text(value.playlist.clone().name.clone().into_string())
                 .size(SIZE_REGULAR)
                 .color(value.state.theme.on_surface())
                 .font(font)
@@ -217,7 +217,14 @@ where
             ),
         };
         let image_path = (!value.highlighted)
-            .then_some(value.playlist.cover.thumbnail().ok())
+            .then_some(
+                value
+                    .state
+                    .backend
+                    .covers
+                    .fetch(&value.playlist)
+                    .map(|c| c.thumbnail),
+            )
             .flatten();
 
         let cover = CoverImage {

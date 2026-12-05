@@ -121,7 +121,14 @@ where
             value.state.theme.surface_container_high()
         };
         let image_path = (value.status != Status::Playing)
-            .then_some(value.track.cover.thumbnail().ok())
+            .then_some(
+                value
+                    .state
+                    .backend
+                    .covers
+                    .fetch(&value.track)
+                    .map(|c| c.thumbnail),
+            )
             .flatten();
         let cover = CoverImage {
             image_path,

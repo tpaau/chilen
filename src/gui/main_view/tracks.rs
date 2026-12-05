@@ -1,4 +1,4 @@
-use chilen_backend::music_lib::{LibraryItem, is_favorite};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -20,22 +20,23 @@ use crate::gui::{
 };
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
-    if let Some(lib) = &state.library
-        && !lib.tracks.is_empty()
+    if let Ok(tracks) = state.backend.library.tracks()
+        && !tracks.is_empty()
     {
-        let highlighted_index = state.player_state.as_ref().and_then(|p| {
-            if p.queue_source == chilen_backend::playback::QueueSource::AllTracks {
-                p.real_track_index(p.position)
-            } else {
-                None
-            }
-        });
+        let highlighted_index = match state.backend.player.queue_source() {
+            QueueSource::Library => state.backend.player.real_queue_index(),
+            _ => None,
+        };
 
         let content = VirtualList {
-            model: lib.tracks.iter().enumerate(),
+            model: tracks.into_iter().enumerate(),
             delegate: Box::new(move |(index, track)| {
                 let favorite_item: LibraryItem = track.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                let is_favorite = state
+                    .backend
+                    .library
+                    .is_favorite(&favorite_item)
+                    .unwrap_or_default();
                 TrackButton {
                     state,
                     track: track.clone(),

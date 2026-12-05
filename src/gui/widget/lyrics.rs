@@ -21,7 +21,7 @@ pub const FONT_SIZE: f32 = font::SIZE_LARGER;
 // TODO: In case of synced lyrics, the scrollable should follow the currently playing line
 fn synced_lyrics<'a, Message: 'a + Clone>(
     theme: &'a impl ColorScheme,
-    lyrics: &'a SyncedLyrics,
+    lyrics: SyncedLyrics,
     player_position: Duration,
     on_segment_pressed: &'a impl Fn(Duration) -> Message,
 ) -> Element<'a, Message> {
@@ -29,17 +29,21 @@ fn synced_lyrics<'a, Message: 'a + Clone>(
     let enhanced_lrc = lyrics.is_enhanced_lrc();
     let lines: Vec<Element<'_, Message>> = lyrics
         .lines
-        .iter()
+        .clone()
+        .into_iter()
         .map(|l| {
             let current_segment = l.active_tag(player_position);
             let segments: Vec<Element<'_, Message>> = l
                 .segments
-                .iter()
+                .clone()
+                .into_iter()
                 .map(|s| {
                     let active = s.is_active(player_position);
-                    let current = current_line.map(|current| current == l).unwrap_or_default()
+                    let current = current_line
+                        .map(|current| *current == l)
+                        .unwrap_or_default()
                         && current_segment
-                            .map(|current| current == s)
+                            .map(|current| *current == s)
                             .unwrap_or_default();
                     // TODO: Maybe it should be user-configurable how lyrics are highlighted here?
                     let color = if current && enhanced_lrc {
@@ -49,7 +53,7 @@ fn synced_lyrics<'a, Message: 'a + Clone>(
                     } else {
                         theme.on_surface_variant().scale_alpha(0.6)
                     };
-                    mouse_area(bold_text(&s.content).size(FONT_SIZE).color(color))
+                    mouse_area(bold_text(s.content).size(FONT_SIZE).color(color))
                         .interaction(iced::mouse::Interaction::Pointer)
                         .on_press(on_segment_pressed(s.timestamp))
                         .into()
@@ -68,7 +72,7 @@ fn synced_lyrics<'a, Message: 'a + Clone>(
 
 pub fn view<'a, Message: 'a + Clone>(
     theme: &'a impl ColorScheme,
-    lyrics: &'a Option<chilen_backend::music_lib::Lyrics>,
+    lyrics: Option<chilen_backend::music_lib::Lyrics>,
     player_position: Duration,
     on_segment_pressed: &'a impl Fn(Duration) -> Message,
     lyrics_padding: f32,
@@ -79,7 +83,7 @@ pub fn view<'a, Message: 'a + Clone>(
             Lyrics::Synced(lyrics) => container(
                 scrollable(synced_lyrics(
                     theme,
-                    lyrics,
+                    *lyrics,
                     player_position,
                     on_segment_pressed,
                 ))

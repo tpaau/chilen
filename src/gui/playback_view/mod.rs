@@ -3,11 +3,10 @@ mod playback_control;
 
 use std::time::Duration;
 
-use chilen_backend::playback;
 use iced::{Element, Padding, Task};
 use iced_m3::theme::ColorScheme;
 use iced_widget::{column, container};
-use log::{error, trace, warn};
+use log::warn;
 use serde::{Deserialize, Serialize};
 
 use crate::gui::{Chilen, SPACING_REGULAR, event_loop, main_view::VIEW_INNER_PADDING};
@@ -40,12 +39,31 @@ pub enum Tab {
     Queue,
 }
 
+/// A seek the user has committed to (drag or release) that the backend has not applied yet.
+///
+/// `set_position` only means "accepted" (async contract), so the UI shows `ratio` instead of
+/// the backend position until [`confirm_seek`] sees it land; clearing on release would snap
+/// the slider back for a frame before `PlayerStateChanged` arrives. `queue_index` detects the
+/// queue moving on (skip/end) while a seek is pending.
+#[derive(Debug, Clone, Copy)]
+struct PendingSeek {
+    ratio: f32,
+    queue_index: usize,
+}
+
 #[derive(Default)]
 pub struct State {
-    seek_slider_value: Option<f32>,
+    seek: Option<PendingSeek>,
     pub main_menu_opened: bool,
     pub visible_tracks: Vec<bool>,
     pub button_menu: Option<usize>,
+}
+
+impl State {
+    /// The slider ratio to display: a drag or not-yet-confirmed seek, if any.
+    pub fn seek_ratio(&self) -> Option<f32> {
+        self.seek.map(|seek| seek.ratio)
+    }
 }
 
 pub fn view<'a>(state: &'a Chilen, width: f32) -> Element<'a, event_loop::Message> {
@@ -62,56 +80,41 @@ pub fn view<'a>(state: &'a Chilen, width: f32) -> Element<'a, event_loop::Messag
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
     match message {
         Message::ToggleShuffle => {
-            let _ = chilen_backend::playback::toggle_shuffle_state();
+            let _ = state.backend.player.toggle_shuffle_state();
         }
         Message::Previous => {
-            let _ = chilen_backend::playback::skip_previous();
+            let _ = state.backend.player.skip_previous();
         }
         Message::TogglePlaying => {
-            if let Some(player_state) = state.player_state.as_mut() {
-                match player_state.playback_state {
-                    chilen_backend::playback::PlaybackState::Playing => {
-                        player_state.playback_state =
-                            chilen_backend::playback::PlaybackState::Paused
-                    }
-                    chilen_backend::playback::PlaybackState::Paused => {
-                        player_state.playback_state =
-                            chilen_backend::playback::PlaybackState::Playing
-                    }
-                    chilen_backend::playback::PlaybackState::Stopped => {
-                        if player_state.can_play() {
-                            player_state.playback_state =
-                                chilen_backend::playback::PlaybackState::Playing
-                        }
-                    }
-                }
-            }
-            let _ = chilen_backend::playback::toggle_playing();
+            let _ = state.backend.player.toggle_playing();
         }
         Message::Next => {
-            let _ = chilen_backend::playback::skip_next();
+            let _ = state.backend.player.skip_next();
         }
         Message::ToggleLooping => {
-            if let Some(player_state) = state.player_state.as_mut() {
-                player_state.loop_state = player_state.loop_state.cycle();
-            }
-            let _ = chilen_backend::playback::cycle_loop_state();
+            state.backend.player.cycle_loop_state();
         }
-        Message::SeekSliderMoved(value) => state.playback_view.seek_slider_value = Some(value),
+        Message::SeekSliderMoved(value) => {
+            state.playback_view.seek = Some(PendingSeek {
+                ratio: value,
+                queue_index: state.backend.player.queue_position(),
+            });
+        }
         Message::SeekSliderReleased => {
-            if let Some(value) = state.playback_view.seek_slider_value {
-                let ratio = value.clamp(0.0, 1.0);
-                state.playback_view.seek_slider_value = None;
+            if let Some(seek) = state.playback_view.seek {
+                let ratio = seek.ratio.clamp(0.0, 1.0);
+                state.playback_view.seek = Some(PendingSeek {
+                    ratio,
+                    queue_index: seek.queue_index,
+                });
                 let track_duration = state
-                    .player_state
-                    .as_ref()
-                    .and_then(|p| p.current().map(|t| t.duration))
+                    .backend
+                    .player
+                    .current()
+                    .map(|t| t.duration)
                     .unwrap_or_default();
                 let position = Duration::from_secs_f32(track_duration.as_secs_f32() * ratio);
-                if let Some(player_state) = state.player_state.as_mut() {
-                    player_state.player_position = position;
-                }
-                let _ = chilen_backend::playback::set_player_position(position);
+                let _ = state.backend.player.set_position(position);
             }
         }
         Message::OpenLyrics => {
@@ -123,13 +126,23 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             state.save_persistent();
         }
         Message::SetPlayerPosition(position) => {
-            let _ = chilen_backend::playback::set_player_position(position);
-            if let Some(player_state) = state.player_state.as_mut() {
-                player_state.player_position = position;
-            }
+            let _ = state.backend.player.set_position(position);
+            // Same optimistic override as `SeekSliderReleased`: hold the clicked position
+            // until the backend reports it.
+            let ratio = state
+                .backend
+                .player
+                .current()
+                .map(|t| t.duration.as_secs_f32())
+                .filter(|secs| *secs != 0.0)
+                .map(|secs| (position.as_secs_f32() / secs).clamp(0.0, 1.0));
+            state.playback_view.seek = ratio.map(|ratio| PendingSeek {
+                ratio,
+                queue_index: state.backend.player.queue_position(),
+            });
         }
         Message::PlayTrack(index) => {
-            let _ = chilen_backend::playback::play(Some(index));
+            let _ = state.backend.player.play(Some(index));
         }
         Message::TrackButtonPoppedIn(index) => {
             if index < state.playback_view.visible_tracks.len() {
@@ -152,7 +165,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::RemoveFromQueue(index) => {
-            let _ = chilen_backend::playback::remove_from_queue(vec![index]);
+            let _ = state.backend.player.remove_from_queue(vec![index]);
         }
         Message::ToggleMenu(index) => {
             if state.playback_view.button_menu == Some(index) {
@@ -168,40 +181,37 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
     Task::none()
 }
 
-pub fn handle_event(state: &mut Chilen, event: playback::Event) {
-    if let Some(player_state) = state.player_state.as_mut() {
-        if let playback::Event::TracksChanged {
-            position: _,
-            tracks,
-            shuffled_indices: _,
-        } = &event
-        {
-            state.playback_view.visible_tracks = tracks
-                .iter()
-                .enumerate()
-                .map(|(i, _)| {
-                    state
-                        .playback_view
-                        .visible_tracks
-                        .get(i)
-                        .cloned()
-                        .unwrap_or_default()
-                })
-                .collect();
+/// Slider-ratio tolerance for treating the backend position as having caught up with a
+/// pending seek (float noise on `Duration * ratio`, but below one slider tick's worth of
+/// visible jump).
+const SEEK_CONFIRM_EPSILON: f32 = 0.002;
+
+/// Drops the pending seek override once the backend position lands on it.
+///
+/// Called on every [`chilen_backend::Event::PlayerStateChanged`]: an event can also be an
+/// unrelated position tick queued before the seek was applied, so the override is only
+/// released when the position actually matches, or the queue moved on (skip/end), or there
+/// is no track left to confirm against. Match uses distance, not `>=`, so a backward seek
+/// is not "confirmed" by the stale position in front of it.
+pub fn confirm_seek(state: &mut Chilen) {
+    let Some(seek) = state.playback_view.seek else {
+        return;
+    };
+
+    let confirmed = match state.backend.player.current() {
+        Some(track) if track.duration.as_secs_f32() != 0.0 => {
+            state.backend.player.queue_position() == seek.queue_index
+                && (state.backend.player.position().as_secs_f32()
+                    / track.duration.as_secs_f32()
+                    - seek.ratio)
+                    .abs()
+                    <= SEEK_CONFIRM_EPSILON
         }
-        player_state.handle_event(event);
-    } else {
-        match event {
-            chilen_backend::playback::Event::StateInitialized(player_state) => {
-                trace!("Initializing player state representation in the GUI");
-                state.playback_view.visible_tracks = vec![false; player_state.tracks.len()];
-                state.player_state = Some(player_state);
-            }
-            _ => {
-                error!(
-                    "Got a non-initializing event before the player state was initialized in the GUI!"
-                );
-            }
-        }
+        // Nothing to confirm against: no current track, or a zero-length one.
+        _ => true,
+    };
+
+    if confirmed {
+        state.playback_view.seek = None;
     }
 }

@@ -1,6 +1,6 @@
 use std::ops::Not;
 
-use chilen_backend::music_lib::{LibraryItem, is_favorite};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length, padding, widget::column};
 use iced_core::text::IntoFragment;
@@ -54,27 +54,28 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         .padding(padding::bottom(SPACING_SMALL))
     };
 
-    if let Some(lib) = &state.library
-        && !lib.playlists.is_empty()
+    if let Ok(playlists) = state.backend.library.playlists()
+        && !playlists.is_empty()
     {
-        let highlighted_name = state.player_state.as_ref().and_then(|p| {
-            if let chilen_backend::playback::QueueSource::Playlist { name } = &p.queue_source {
-                Some(name)
-            } else {
-                None
-            }
-        });
+        let highlighted_name = match state.backend.player.queue_source() {
+            QueueSource::Playlist { name } => Some(name),
+            _ => None,
+        };
 
         let content =
             VirtualList {
-                model: lib.playlists.iter().enumerate(),
+                model: playlists.into_iter().enumerate(),
                 delegate: Box::new(move |(index, playlist)| {
                     let favorite_item: LibraryItem = playlist.clone().into();
-                    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                    let is_favorite = state
+                        .backend
+                        .library
+                        .is_favorite(&favorite_item)
+                        .unwrap_or_default();
 
                     PlaylistButton {
                         state,
-                        playlist,
+                        playlist: playlist.clone(),
                         press: main_view::Message::TopView(top_view::Message::Navigate(
                             TopView::Playlist(playlist.clone()),
                         ))
@@ -110,6 +111,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                         },
                         highlighted: highlighted_name
+                            .as_ref()
                             .map(|name| name.as_str() == playlist.name.as_ref())
                             .unwrap_or_default(),
                         is_favorite,

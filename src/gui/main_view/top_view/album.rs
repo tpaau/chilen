@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use chilen_backend::music_lib::{Album, LibraryItem, is_favorite};
+use chilen_backend::{
+    music_lib::{Album, LibraryItem},
+    playback::QueueSource,
+};
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
 use iced_widget::{column, responsive, row, space, text};
@@ -36,33 +39,32 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
         };
         let cover_size = (size.width.min(size.height) / 3.0).clamp(MIN_COVER_SIZE, MAX_COVER_SIZE);
 
-        let artist_chips = state.library.as_ref().map(|lib| {
-            let mut artist_chips: Vec<Element<'_, Message>> =
-                Vec::with_capacity(2 * album_cloned.artists.len() - 1);
-            for (i, artist) in album_cloned.artists.iter().enumerate() {
-                if let Some(artist) = lib.find_artist(artist) {
-                    artist_chips.push(
-                        artist_chip(&state.theme, artist.clone())
-                            .on_press(Message::MainView(main_view::Message::TopView(
-                                top_view::Message::Navigate(TopView::Artist(artist.clone())),
-                            )))
-                            .into(),
-                    );
-                    if let Some(len) = album_cloned.artists.len().checked_sub(1)
-                        && i < len
-                    {
-                        artist_chips.push(text_spacer(
-                            state.theme.on_surface_variant(),
-                            font::SIZE_LARGE,
-                        ));
-                    }
+        let mut artist_chips: Vec<Element<'_, Message>> =
+            Vec::with_capacity(2 * album_cloned.artists.len() - 1);
+        for (i, artist) in album_cloned.artists.iter().enumerate() {
+            if let Ok(artist) = state.backend.library.find_artist(artist)
+                && let artist = artist
+            {
+                artist_chips.push(
+                    artist_chip(state, artist.clone())
+                        .on_press(Message::MainView(main_view::Message::TopView(
+                            top_view::Message::Navigate(TopView::Artist(artist.clone())),
+                        )))
+                        .into(),
+                );
+                if let Some(len) = album_cloned.artists.len().checked_sub(1)
+                    && i < len
+                {
+                    artist_chips.push(text_spacer(
+                        state.theme.on_surface_variant(),
+                        font::SIZE_LARGE,
+                    ));
                 }
             }
-            artist_chips
-        });
+        }
 
         let cover = CoverImage {
-            image_path: album_cloned.cover.cover().ok(),
+            image_path: state.backend.covers.fetch(&album_cloned).map(|c| c.cover),
             icon: *icons::ALBUM,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -106,10 +108,10 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
             .spacing(SPACING_SMALLER)
             .wrap(),
             space().height(Length::Fixed(SPACING_SMALL)),
-            artist_chips.map(|c| row(c)
+            row(artist_chips)
                 .align_y(Alignment::Center)
                 .spacing(SPACING_SMALLER)
-                .wrap())
+                .wrap()
         ]
         .align_x(Alignment::Start);
 
@@ -123,7 +125,11 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
     .width(Length::Shrink);
 
     let favorite_item: LibraryItem = album.clone().into();
-    let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+    let is_favorite = state
+        .backend
+        .library
+        .is_favorite(&favorite_item)
+        .unwrap_or_default();
     let play: Message = playback::Message::PlayAlbumNoShuffle {
         album: album.clone(),
         initial_position: 0,
@@ -154,20 +160,24 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
         },
     );
 
-    let highlighted_index = state.player_state.as_ref().and_then(|p| {
-        if let chilen_backend::playback::QueueSource::Album { title: t } = &p.queue_source
-            && t == album.title.as_ref()
-        {
-            p.real_track_index(p.position)
-        } else {
-            None
-        }
-    });
+    let highlighted_index = match state.backend.player.queue_source() {
+        QueueSource::Album { title } if title == album.title.as_ref() => Some(
+            state
+                .backend
+                .player
+                .real_track_index(state.backend.player.queue_position()),
+        ),
+        _ => None,
+    }
+    .flatten();
 
     let track_buttons = album.tracks.iter().enumerate().map(|(index, track)| {
         let favorite_item: LibraryItem = track.clone().into();
-        let is_favorite =
-            chilen_backend::music_lib::is_favorite(&favorite_item).unwrap_or_default();
+        let is_favorite = state
+            .backend
+            .library
+            .is_favorite(&favorite_item)
+            .unwrap_or_default();
         TrackButton {
             state,
             track: track.clone(),

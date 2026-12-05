@@ -157,7 +157,14 @@ where
             ),
         };
         let image_path = (!value.highlighted)
-            .then_some(value.artist.cover.thumbnail().ok())
+            .then_some(
+                value
+                    .state
+                    .backend
+                    .covers
+                    .fetch(&value.artist)
+                    .map(|a| a.thumbnail),
+            )
             .flatten();
 
         let cover = CoverImage {

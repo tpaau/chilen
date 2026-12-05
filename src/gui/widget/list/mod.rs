@@ -13,10 +13,10 @@ use iced_m3::{
 
 use crate::gui::{ROUNDING_LARGE, SPACING_SMALLER};
 
-pub const THUMBNAIL_SIZE: f32 = 64.0;
+pub const THUMBNAIL_SIZE: u32 = 64;
 pub const BUTTON_ROUNDING: f32 = ROUNDING_LARGE;
 pub const BUTTON_PADDING: f32 = SPACING_SMALLER;
-pub const BUTTON_HEIGHT: f32 = THUMBNAIL_SIZE + 2.0 * BUTTON_PADDING;
+pub const BUTTON_HEIGHT: f32 = THUMBNAIL_SIZE as f32 + 2.0 * BUTTON_PADDING;
 pub const BUTTON_SPACING: f32 = SPACING_SMALLER;
 
 pub fn card_style(theme: &(impl ColorScheme + ?Sized)) -> card::Style {

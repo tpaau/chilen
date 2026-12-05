@@ -1,4 +1,4 @@
-use chilen_backend::music_lib::{LibraryItem, is_favorite};
+use chilen_backend::music_lib::LibraryItem;
 use chilen_widget::virtual_list::VirtualList;
 use iced::Element;
 use iced_core::text::IntoFragment;
@@ -19,29 +19,18 @@ use crate::gui::{
 };
 
 pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a, Message> {
-    if let Some(player_state) = &state.player_state
-        && !player_state.queue_empty()
-    {
-        let tracks_ordered: Vec<_> = if player_state.shuffle_enabled()
-            && player_state.shuffled_track_indices.len() == player_state.tracks.len()
-        {
-            player_state
-                .shuffled_track_indices
-                .iter()
-                .enumerate()
-                .map(|(virtual_index, actual_index)| {
-                    (virtual_index, &player_state.tracks[*actual_index])
-                })
-                .collect()
-        } else {
-            player_state.tracks.iter().enumerate().collect()
-        };
+    if !state.backend.player.queue_empty() {
+        let position = state.backend.player.queue_position();
 
         let track_buttons: Element<'_, Message> = VirtualList {
-            model: tracks_ordered,
-            delegate: Box::new(|(virtual_index, track)| {
+            model: state.backend.player.tracks().into_iter().enumerate(),
+            delegate: Box::new(move |(virtual_index, track)| {
                 let favorite_item: LibraryItem = track.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                let is_favorite = state
+                    .backend
+                    .library
+                    .is_favorite(&favorite_item)
+                    .unwrap_or_default();
                 TrackButton {
                     state,
                     track: track.clone(),
@@ -59,9 +48,9 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
                         toggle_menu: playback_view::Message::ToggleMenu(virtual_index).into(),
                     },
                     info: track_button::Info::Artist,
-                    status: if virtual_index < player_state.position {
+                    status: if virtual_index < position {
                         track_button::Status::Dimmed
-                    } else if virtual_index == player_state.position {
+                    } else if virtual_index == position {
                         track_button::Status::Playing
                     } else {
                         track_button::Status::Idle

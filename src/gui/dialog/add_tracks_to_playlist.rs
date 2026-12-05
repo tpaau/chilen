@@ -23,26 +23,26 @@ use crate::{
 };
 
 fn playlist_choice<'a>(
-    theme: &'a impl ColorScheme,
+    state: &'a Chilen,
     tracks: Vec<Arc<Track>>,
-    playlist: &'a Arc<Playlist>,
+    playlist: Arc<Playlist>,
 ) -> Element<'a, Message> {
     card(
-        card_style(theme),
+        card_style(&state.theme),
         row![
             CoverImage {
-                image_path: playlist.cover.thumbnail().ok(),
+                image_path: state.backend.covers.fetch(&playlist).map(|c| c.thumbnail),
                 icon: *icons::LIBRARY_MUSIC,
                 icon_size: icons::SIZE_LARGE,
-                icon_color: theme.on_surface_variant(),
-                container_color: theme.surface_container(),
+                icon_color: state.theme.on_surface_variant(),
+                container_color: state.theme.surface_container(),
                 radius: ROUNDING_LARGE.into(),
                 opacity: 1.0,
                 width: THUMBNAIL_SIZE.into(),
                 height: THUMBNAIL_SIZE.into()
             },
-            bold_text(playlist.name.as_ref())
-                .color(theme.on_surface())
+            bold_text(playlist.clone().name.clone().into_string())
+                .color(state.theme.on_surface())
                 .wrapping(text::Wrapping::None)
                 .size(font::SIZE_LARGE)
         ]
@@ -62,14 +62,14 @@ fn playlist_choice<'a>(
 }
 
 pub(super) fn view<'a>(state: &'a Chilen, tracks: Vec<Arc<Track>>) -> Element<'a, Message> {
-    let choices: Element<'_, Message> = match &state.library {
-        Some(lib) => column(
-            lib.playlists
-                .iter()
-                .map(|p| playlist_choice(&state.theme, tracks.clone(), p)),
+    let choices: Element<'_, Message> = match state.backend.library.playlists() {
+        Ok(playlists) => column(
+            playlists
+                .into_iter()
+                .map(|p| playlist_choice(state, tracks.clone(), p)),
         )
         .into(),
-        None => text("no library!!").into(),
+        Err(e) => text(format!("no library: {e}")).into(),
     };
     let content = column![
         spacer(state.theme.outline_variant()),

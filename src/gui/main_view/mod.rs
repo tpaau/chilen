@@ -9,7 +9,7 @@ mod tracks;
 
 use std::{ops::Not, sync::LazyLock};
 
-use chilen_backend::music_lib::MusicLibrary;
+use chilen_backend::music_lib::Library;
 use iced::{Alignment, Border, Element, Length, Pixels, Task, padding};
 use iced_core::text::{self, IntoFragment};
 use iced_m3::{
@@ -146,7 +146,7 @@ impl NavStack {
         }
     }
 
-    pub fn reload(&mut self, lib: &MusicLibrary) {
+    pub fn reload(&mut self, lib: &Library) {
         trace!("Reloading top view");
         self.stack = self
             .stack
@@ -154,15 +154,19 @@ impl NavStack {
             .filter_map(|view| match view {
                 TopView::Playlist(playlist) => lib
                     .find_playlist_by_id(playlist.id)
+                    .ok()
                     .map(|p| TopView::Playlist(p.clone())),
                 TopView::Album(album) => lib
                     .find_album(&album.title)
+                    .ok()
                     .map(|a| TopView::Album(a.clone())),
                 TopView::Artist(artist) => lib
                     .find_artist(&artist.name)
+                    .ok()
                     .map(|a| TopView::Artist(a.clone())),
                 TopView::Genre(genre) => lib
                     .find_genre(&genre.name)
+                    .ok()
                     .map(|g| TopView::Genre(g.clone())),
             })
             .collect();
@@ -175,12 +179,8 @@ impl NavStack {
 }
 
 pub(crate) fn reload(state: &mut Chilen) {
-    if let Some(lib) = &state.library {
-        state.main_view.nav_stack.reload(lib);
-        state.main_view.reload_visibilities(lib);
-    } else {
-        state.main_view.nav_stack = NavStack::default();
-    }
+    state.main_view.nav_stack.reload(&state.backend.library);
+    state.main_view.reload_visibilities(&state.backend.library);
 }
 
 #[derive(Default)]
@@ -195,17 +195,18 @@ pub struct State {
 }
 
 impl State {
-    fn reload_visibilities(&mut self, lib: &MusicLibrary) {
+    fn reload_visibilities(&mut self, lib: &Library) {
         if let Some(visible) = self.visible.as_mut() {
             let len = match self.nav_stack.tab {
-                NavTab::Home => 0,
-                NavTab::Playlists => lib.playlists.len(),
-                NavTab::Tracks => lib.tracks.len(),
-                NavTab::Albums => lib.albums.len(),
-                NavTab::Artists => lib.artists.len(),
-                NavTab::Genres => lib.genres.len(),
-                NavTab::Favorites => lib.favorites.len(),
-            };
+                NavTab::Home => Ok(0),
+                NavTab::Playlists => lib.playlist_count(),
+                NavTab::Tracks => lib.track_count(),
+                NavTab::Albums => lib.album_count(),
+                NavTab::Artists => lib.artist_count(),
+                NavTab::Genres => lib.genre_count(),
+                NavTab::Favorites => lib.favorite_count(),
+            }
+            .unwrap_or_default();
             if len != visible.len() {
                 // FIX: May cause issues if a lot of stuff is needlessly loaded because of this
                 visible.resize(len, true);
@@ -462,16 +463,19 @@ pub fn view<'a>(state: &'a Chilen, compact: bool) -> Element<'a, event_loop::Mes
         .into()
 }
 
-pub(super) fn init_visible(lib: &MusicLibrary, tab: &NavTab) -> Vec<bool> {
-    match tab {
-        NavTab::Home => Vec::new(),
-        NavTab::Playlists => vec![false; lib.playlists.len()],
-        NavTab::Tracks => vec![false; lib.tracks.len()],
-        NavTab::Albums => vec![false; lib.albums.len()],
-        NavTab::Artists => vec![false; lib.artists.len()],
-        NavTab::Genres => vec![false; lib.genres.len()],
-        NavTab::Favorites => vec![false; lib.favorites.len()],
+pub(super) fn init_visible(lib: &Library, tab: &NavTab) -> Vec<bool> {
+    let count = match tab {
+        NavTab::Home => Ok(0),
+        NavTab::Favorites => lib.favorite_count(),
+        NavTab::Playlists => lib.playlist_count(),
+        NavTab::Tracks => lib.track_count(),
+        NavTab::Albums => lib.album_count(),
+        NavTab::Artists => lib.artist_count(),
+        NavTab::Genres => lib.genre_count(),
     }
+    .unwrap_or_default();
+
+    vec![false; count]
 }
 
 fn change_button(vec: &mut [bool], index: usize, visible: bool) {
@@ -481,17 +485,17 @@ fn change_button(vec: &mut [bool], index: usize, visible: bool) {
 }
 
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
-    if state.main_view.visible.is_none()
-        && let Some(lib) = &state.library
-        && !matches!(message, Message::SwitchTab(_))
-    {
-        state.main_view.visible = Some(init_visible(lib, state.main_view.nav_stack.tab()));
+    if state.main_view.visible.is_none() && !matches!(message, Message::SwitchTab(_)) {
+        state.main_view.visible = Some(init_visible(
+            &state.backend.library,
+            state.main_view.nav_stack.tab(),
+        ));
     }
     match message {
         Message::SwitchTab(tab) => {
             let top = state.main_view.nav_stack.top();
             if top != gui::main_view::View::Tab(tab) {
-                state.main_view.visible = state.library.as_ref().map(|lib| init_visible(lib, &tab));
+                state.main_view.visible = Some(init_visible(&state.backend.library, &tab));
                 state.main_view.nav_stack.switch_tab(tab);
             }
         }

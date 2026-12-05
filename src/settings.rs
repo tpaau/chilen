@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use chilen_backend::music_lib::indexer::covers::{self, CoverResolution};
+use chilen_backend::music_lib::covers::{self, CoverResolution};
 use dirs::home_dir;
 use iced_m3::theme::Mode;
 use log::{debug, error, warn};

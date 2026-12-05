@@ -1,11 +1,9 @@
-use std::{path::PathBuf, sync::Arc, thread};
+use std::{path::PathBuf, sync::Arc};
 
-use chilen_backend::music_lib::{
-    LibraryItem, Playlist, Track, indexer::CacheMode, toggle_favorite,
-};
+use chilen_backend::music_lib::{LibraryItem, Playlist, Track};
 use dirs::home_dir;
 use iced::Task;
-use log::{debug, error};
+use log::{debug, error, trace};
 
 use crate::gui::{Chilen, dialog::Dialog, event_loop};
 
@@ -29,13 +27,14 @@ pub enum Message {
         playlist: Arc<Playlist>,
         index: usize,
     },
-    Reload(CacheMode),
+    Reload,
+    PurgeCoverCache,
 }
 
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
     match message {
         Message::CreatePlaylist(name) => {
-            if let Err(e) = chilen_backend::music_lib::create_playlist(&name, &None) {
+            if let Err(e) = state.backend.library.create_playlist(&name, None) {
                 error!("Couldn't create the playlist: {e}");
                 state.dialog = Dialog::Error(format!("Couldn't create the playlist: {e}"));
             } else {
@@ -43,8 +42,10 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::ImportPlaylist(name, handle) => {
-            if let Err(e) =
-                chilen_backend::music_lib::import_playlist_from_m3u8(name, &handle.into())
+            if let Err(e) = state
+                .backend
+                .library
+                .import_playlist_from_m3u8(name, handle.path())
             {
                 error!("Could not import the playlist: {e}");
                 state.dialog = Dialog::Error(format!("Couldn't import the playlist: {e}"));
@@ -53,7 +54,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::RenamePlaylist { playlist, name } => {
-            if let Err(e) = chilen_backend::music_lib::rename_playlist(&playlist.name, &name) {
+            if let Err(e) = state.backend.library.rename_playlist(&playlist.name, &name) {
                 error!("Could not rename the playlist: {e}");
                 state.dialog = Dialog::Error(format!("Couldn't rename the playlist: {e}"));
             } else {
@@ -61,7 +62,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::DeletePlaylist(playlist) => {
-            if let Err(e) = chilen_backend::music_lib::delete_playlists(vec![&playlist.name]) {
+            if let Err(e) = state.backend.library.delete_playlists(vec![&playlist.name]) {
                 error!("Couldn't delete playlist: {e}");
                 state.dialog = Dialog::Error(format!("Couldn't delete playlist: {e}"))
             } else {
@@ -69,9 +70,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::AddTracksToPlaylist { tracks, playlist } => {
-            if let Err(e) = chilen_backend::music_lib::add_tracks(
+            if let Err(e) = state.backend.library.add_tracks(
                 &playlist.name,
-                &tracks.iter().map(|t| t.hash_self()).collect::<Vec<_>>(),
+                &tracks.iter().map(|t| t.track_id()).collect::<Vec<_>>(),
             ) {
                 state.dialog = Dialog::Error(format!(
                     "Couldn't add the track to playlist {}: {e}",
@@ -92,10 +93,11 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
         }
         Message::SaveExportedPlaylist(playlist, file_handle) => match file_handle {
             Some(handle) => {
-                if let Err(e) = chilen_backend::music_lib::export_playlist_to_m3u8(
-                    &playlist.name,
-                    handle.path(),
-                ) {
+                if let Err(e) = state
+                    .backend
+                    .library
+                    .export_playlist_to_m3u8(&playlist.name, handle.path())
+                {
                     let msg = format!(
                         "Couldn't export playlist {} to {:?}: {e}",
                         playlist.name,
@@ -108,19 +110,25 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             None => debug!("User cancelled the export operation"),
         },
         Message::ToggleFavorite(favorite_item) => {
-            let _ = toggle_favorite(favorite_item);
+            let _ = state.backend.library.toggle_favorite(favorite_item);
         }
         Message::RemoveTrackFromPlaylist { playlist, index } => {
-            if let Err(e) =
-                chilen_backend::music_lib::remove_tracks_by_indices(&playlist.name, vec![index])
+            if let Err(e) = state
+                .backend
+                .library
+                .remove_tracks_by_indices(&playlist.name, vec![index])
             {
                 let msg = format!("Couldn't remove track from playlist: {e}");
                 error!("{msg}");
                 state.dialog = crate::gui::dialog::Dialog::Error(msg);
             }
         }
-        Message::Reload(cache_mode) => {
-            thread::spawn(move || chilen_backend::music_lib::reindex(cache_mode));
+        Message::Reload => {
+            state.backend.library.request_indexing();
+        }
+        Message::PurgeCoverCache => {
+            trace!("Requesting the backend to purge the cover cache");
+            state.backend.covers.request_purge();
         }
     }
     Task::none()

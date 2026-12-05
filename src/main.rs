@@ -2,16 +2,19 @@ mod argparse;
 mod gui;
 pub mod settings;
 use std::{
+    num::NonZero,
     path::PathBuf,
     process::exit,
-    sync::{Arc, LazyLock, RwLock, mpsc::Receiver},
-    thread,
+    sync::{Arc, LazyLock, RwLock},
+    thread::{self, available_parallelism},
     time::Duration,
 };
 
-use chilen_backend::music_lib::{
-    self, ValueSeparators,
-    indexer::{self, covers},
+#[cfg(feature = "mpris")]
+use chilen_backend::playback::mpris;
+use chilen_backend::{
+    Backend,
+    music_lib::{self, ValueSeparators, covers, indexer},
 };
 
 use icu::locale::locale;
@@ -36,20 +39,11 @@ static DATA_DIR: LazyLock<Arc<RwLock<Option<PathBuf>>>> =
 static CACHE_DIR: LazyLock<Arc<RwLock<Option<PathBuf>>>> =
     LazyLock::new(|| Arc::new(RwLock::new(None)));
 
-fn handle_events(receiver: Receiver<chilen_backend::Event>) {
+fn handle_event(event: chilen_backend::Event) {
     while !gui::event_sender_initialized() {
         thread::sleep(Duration::from_millis(10));
     }
-    loop {
-        let event = match receiver.recv() {
-            Ok(event) => event,
-            Err(e) => {
-                error!("Backend disconnected: {e}");
-                return;
-            }
-        };
-        gui::send_event(Event::Backend(event));
-    }
+    gui::send_event(Event::Backend(event));
 }
 
 fn data_dir() -> PathBuf {
@@ -121,11 +115,7 @@ fn main() {
     };
 
     let config = chilen_backend::Config {
-        identity: APP_NAME.to_string(),
-        #[cfg(feature = "mpris")]
-        identifier: APP_ID.to_string(),
         data_dir,
-        music_dir,
         cache_dir,
         locale: match locale.parse() {
             Ok(l) => l,
@@ -139,34 +129,51 @@ fn main() {
                 .playback
                 .rewind_threshold_enabled
                 .then_some(settings.playback.rewind_threshold),
+            #[cfg(feature = "mpris")]
+            mpris: mpris::Config {
+                identity: APP_NAME.to_string(),
+                identifier: APP_ID.to_string(),
+                restart_cooldown: Duration::from_secs(5),
+                can_quit: true,
+                can_raise: true,
+                can_toggle_fullscreen: true,
+            },
         },
         library: music_lib::Config {
+            music_dir,
             value_separators: ValueSeparators::new(settings.library.value_separators.get_values()),
             indexer: indexer::Config {
                 indexing_intensity: args.indexing_intensity.into(),
-                covers: covers::Config {
-                    thumbnail_resolution: THUMBNAIL_SIZE as u32,
-                    resolution: settings.library.cover_resolution,
-                    format: settings.library.cover_format,
-                    filter: covers::CoverFilter::Triangle,
-                },
             },
+        },
+        covers: covers::Config {
+            thumbnail_resolution: NonZero::new(THUMBNAIL_SIZE).unwrap(),
+            cover_resolution: settings.library.cover_resolution,
+            format: settings.library.cover_format,
+            filter: covers::CoverFilter::Triangle,
+            max_extraction_threads: available_parallelism().unwrap_or(NonZero::new(1).unwrap()),
         },
     };
 
-    let receiver = match chilen_backend::init(config) {
-        Ok(receiver) => receiver,
-        Err(e) => panic!("Could not initialize the backend: {e}"),
+    let backend = match Backend::run(config, handle_event) {
+        Ok(backend) => Arc::new(backend),
+        Err(e) => {
+            error!("Could not initialize the backend: {e}");
+            exit(1);
+        }
     };
 
-    thread::spawn(|| handle_events(receiver));
-
-    match gui::start(settings) {
+    match gui::start(settings, backend.clone()) {
         Ok(_) => {
             info!("Main window closed, shutting down");
-            if let Err(e) = chilen_backend::shutdown() {
-                error!("Backend failed to exit gracefully: {e}");
-                exit(1);
+            match Arc::try_unwrap(backend) {
+                Ok(backend) => {
+                    if let Err(e) = backend.shutdown() {
+                        error!("Backend failed to exit gracefully: {e}");
+                        exit(1);
+                    }
+                }
+                Err(_) => error!("GUI still holds a backend reference; skipping the final flush"),
             }
         }
         Err(e) => {

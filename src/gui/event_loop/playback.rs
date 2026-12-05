@@ -1,9 +1,7 @@
 use std::sync::Arc;
 
 use chilen_backend::{
-    music_lib::{
-        Album, Artist, Genre, LibraryItem, MusicLibrary, Playlist, Track, sorting::sort_tracks,
-    },
+    music_lib::{Album, Artist, Genre, Playlist, Track},
     playback::{Queue, ShuffleState},
 };
 use iced::Task;
@@ -112,188 +110,213 @@ pub enum Message {
 pub const ALL_FAVORITE_TRACKS_QUEUE_NAME: &str = "Favorite tracks";
 const UNLOADED_ERROR_MESSAGE: &str = "Cannot play the track, the library is not loaded";
 
-fn get_favorite_tracks(lib: &MusicLibrary) -> Vec<Arc<Track>> {
-    let mut tracks: Vec<_> = lib
-        .favorites
-        .iter()
-        .filter_map(|f| {
-            if let LibraryItem::Track(t) = f {
-                return Some(t.clone());
-            }
-            None
-        })
-        .collect();
-    sort_tracks(&mut tracks);
-    tracks
-}
-
 pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message> {
     match message {
-        Message::PlayAllTracks { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::AllTracks(lib.tracks.clone()),
-                    Some(initial_position),
-                );
+        Message::PlayAllTracks { initial_position } => match state.backend.library.tracks() {
+            Ok(tracks) => {
+                let _ = state
+                    .backend
+                    .player
+                    .play_new_queue(Queue::Library(tracks), Some(initial_position));
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
+            Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
         },
-        Message::ShuffleAllTracks { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::AllTracks(lib.tracks.clone()),
-                    initial_position,
-                );
+        Message::ShuffleAllTracks { initial_position } => match state.backend.library.tracks() {
+            Ok(tracks) => {
+                let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+                let _ = state
+                    .backend
+                    .player
+                    .play_new_queue(Queue::Library(tracks), initial_position);
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
+            Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
         },
-        Message::PlayAllTracksNoShuffle { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::AllTracks(lib.tracks.clone()),
-                    Some(initial_position),
-                );
+        Message::PlayAllTracksNoShuffle { initial_position } => {
+            match state.backend.library.tracks() {
+                Ok(tracks) => {
+                    let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+                    let _ = state
+                        .backend
+                        .player
+                        .play_new_queue(Queue::Library(tracks), Some(initial_position));
+                }
+                Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
-        },
-        Message::PlayFavoriteTracks { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::Custom {
-                        label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
-                        tracks: get_favorite_tracks(lib),
-                    },
-                    Some(initial_position),
-                );
+        }
+        Message::PlayFavoriteTracks { initial_position } => {
+            match state.backend.library.favorite_tracks() {
+                Ok(tracks) => {
+                    let _ = state.backend.player.play_new_queue(
+                        Queue::Custom {
+                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            tracks,
+                        },
+                        Some(initial_position),
+                    );
+                }
+                Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
-        },
-        Message::ShuffleFavoriteTracks { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::Custom {
-                        label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
-                        tracks: get_favorite_tracks(lib),
-                    },
-                    initial_position,
-                );
+        }
+        Message::ShuffleFavoriteTracks { initial_position } => {
+            match state.backend.library.favorite_tracks() {
+                Ok(tracks) => {
+                    let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+                    let _ = state.backend.player.play_new_queue(
+                        Queue::Custom {
+                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            tracks,
+                        },
+                        initial_position,
+                    );
+                }
+                Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
-        },
-        Message::PlayFavoriteTracksNoShuffle { initial_position } => match &state.library {
-            Some(lib) => {
-                let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-                let _ = chilen_backend::playback::play_new_queue(
-                    Queue::Custom {
-                        label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
-                        tracks: get_favorite_tracks(lib),
-                    },
-                    Some(initial_position),
-                );
+        }
+        Message::PlayFavoriteTracksNoShuffle { initial_position } => {
+            match state.backend.library.favorite_tracks() {
+                Ok(tracks) => {
+                    let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+                    let _ = state.backend.player.play_new_queue(
+                        Queue::Custom {
+                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            tracks,
+                        },
+                        Some(initial_position),
+                    );
+                }
+                Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
             }
-            None => error!("{UNLOADED_ERROR_MESSAGE}"),
-        },
+        }
         Message::PlayAlbum {
             album,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::play_new_queue(album.clone(), Some(initial_position));
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(album.clone(), Some(initial_position));
             persistent_state::push_recent(state, album);
         }
         Message::ShuffleAlbum {
             album,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-            let _ = chilen_backend::playback::play_new_queue(album.clone(), initial_position);
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(album.clone(), initial_position);
             persistent_state::push_recent(state, album);
         }
         Message::PlayAlbumNoShuffle {
             album,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-            let _ = chilen_backend::playback::play_new_queue(album.clone(), Some(initial_position));
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(album.clone(), Some(initial_position));
             persistent_state::push_recent(state, album);
         }
         Message::PlayArtist {
             artist,
             initial_position,
         } => {
-            let _ =
-                chilen_backend::playback::play_new_queue(artist.clone(), Some(initial_position));
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(artist.clone(), Some(initial_position));
             persistent_state::push_recent(state, artist);
         }
         Message::ShuffleArtist {
             artist,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-            let _ = chilen_backend::playback::play_new_queue(artist.clone(), initial_position);
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(artist.clone(), initial_position);
             persistent_state::push_recent(state, artist);
         }
         Message::PlayArtistNoShuffle {
             artist,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-            let _ =
-                chilen_backend::playback::play_new_queue(artist.clone(), Some(initial_position));
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(artist.clone(), Some(initial_position));
             persistent_state::push_recent(state, artist);
         }
         Message::PlayGenre {
             genre,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::play_new_queue(genre.clone(), Some(initial_position));
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(genre.clone(), Some(initial_position));
             persistent_state::push_recent(state, genre);
         }
         Message::ShuffleGenre {
             genre,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-            let _ = chilen_backend::playback::play_new_queue(genre.clone(), initial_position);
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(genre.clone(), initial_position);
             persistent_state::push_recent(state, genre);
         }
         Message::PlayGenreNoShuffle {
             genre,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-            let _ = chilen_backend::playback::play_new_queue(genre.clone(), Some(initial_position));
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(genre.clone(), Some(initial_position));
             persistent_state::push_recent(state, genre);
         }
         Message::PlayPlaylist {
             playlist,
             initial_position,
         } => {
-            let _ =
-                chilen_backend::playback::play_new_queue(playlist.clone(), Some(initial_position));
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(playlist.clone(), Some(initial_position));
             persistent_state::push_recent(state, playlist);
         }
         Message::ShufflePlaylist {
             playlist,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::On);
-            let _ = chilen_backend::playback::play_new_queue(playlist.clone(), initial_position);
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(playlist.clone(), initial_position);
             persistent_state::push_recent(state, playlist);
         }
         Message::PlayPlaylistNoShuffle {
             playlist,
             initial_position,
         } => {
-            let _ = chilen_backend::playback::set_shuffle_state(ShuffleState::Off);
-            let _ =
-                chilen_backend::playback::play_new_queue(playlist.clone(), Some(initial_position));
+            let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
+            let _ = state
+                .backend
+                .player
+                .play_new_queue(playlist.clone(), Some(initial_position));
             persistent_state::push_recent(state, playlist);
         }
         Message::PlayTrack(track) => {
-            let _ = chilen_backend::playback::play_new_queue(
+            let _ = state.backend.player.play_new_queue(
                 Queue::Custom {
                     label: track
                         .title
@@ -306,19 +329,22 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             );
         }
         Message::AddTrackToQueue(track) => {
-            let _ = chilen_backend::playback::append_to_queue(&mut vec![track]);
+            state.backend.player.append_to_queue(vec![track]);
         }
         Message::AddAlbumToQueue(album) => {
-            let _ = chilen_backend::playback::append_to_queue(&mut album.tracks.to_vec());
+            state.backend.player.append_to_queue(album.tracks.to_vec());
         }
         Message::AddArtistToQueue(artist) => {
-            let _ = chilen_backend::playback::append_to_queue(&mut artist.tracks.to_vec());
+            state.backend.player.append_to_queue(artist.tracks.to_vec());
         }
         Message::AddGenreToQueue(genre) => {
-            let _ = chilen_backend::playback::append_to_queue(&mut genre.tracks.to_vec());
+            state.backend.player.append_to_queue(genre.tracks.to_vec());
         }
         Message::AddPlaylistToQueue(playlist) => {
-            let _ = chilen_backend::playback::append_to_queue(&mut playlist.tracks.to_vec());
+            state
+                .backend
+                .player
+                .append_to_queue(playlist.tracks.to_vec());
         }
     }
     Task::none()

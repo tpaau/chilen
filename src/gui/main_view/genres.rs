@@ -1,4 +1,4 @@
-use chilen_backend::music_lib::{LibraryItem, is_favorite};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -20,25 +20,27 @@ use crate::gui::{
 };
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
-    if let Some(lib) = &state.library
-        && !lib.genres.is_empty()
+    if let Ok(genres) = state.backend.library.genres()
+        && !genres.is_empty()
     {
-        let highlighted_genre_name = state.player_state.as_ref().and_then(|p| {
-            if let chilen_backend::playback::QueueSource::Genre { name } = &p.queue_source {
-                Some(name)
-            } else {
-                None
-            }
-        });
+        let highlighted_name = match state.backend.player.queue_source() {
+            QueueSource::Genre { name } => Some(name),
+            _ => None,
+        };
 
         let content = VirtualList {
-            model: lib.genres.iter().enumerate(),
+            model: genres.into_iter().enumerate(),
             delegate: Box::new(move |(index, genre)| {
-                let highlighted = highlighted_genre_name
+                let highlighted = highlighted_name
+                    .as_ref()
                     .map(|name| name == genre.name.as_ref())
                     .unwrap_or_default();
                 let favorite_item: LibraryItem = genre.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                let is_favorite = state
+                    .backend
+                    .library
+                    .is_favorite(&favorite_item)
+                    .unwrap_or_default();
                 GenreButton {
                     state,
                     genre: genre.clone(),

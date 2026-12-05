@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use chilen_backend::music_lib::{Artist, LibraryItem, is_favorite};
+use chilen_backend::{
+    music_lib::{Artist, LibraryItem},
+    playback::QueueSource,
+};
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
 use iced_widget::{column, responsive, row, text};
@@ -43,7 +46,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
         };
 
         let cover = CoverImage {
-            image_path: artist_cloned.cover.cover().ok(),
+            image_path: state.backend.covers.fetch(&artist_cloned).map(|c| c.cover),
             icon: *icons::ARTIST,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -101,7 +104,11 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
             Some(shuffle.clone()),
             move || {
                 let favorite_item = artist.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                let is_favorite = state
+                    .backend
+                    .library
+                    .is_favorite(&favorite_item)
+                    .unwrap_or_default();
 
                 artist_button::menu(
                     state,
@@ -116,20 +123,21 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
         )
     };
 
-    let highlighted_album_title = state.player_state.as_ref().and_then(|p| {
-        if let chilen_backend::playback::QueueSource::Album { title } = &p.queue_source {
-            Some(title)
-        } else {
-            None
-        }
-    });
+    let highlighted_album_title = match state.backend.player.queue_source() {
+        QueueSource::Album { title } => Some(title),
+        _ => None,
+    };
     let album_buttons: Vec<_> = artist
         .albums
         .iter()
         .enumerate()
         .map(|(index, album)| {
             let favorite_item: LibraryItem = album.clone().into();
-            let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+            let is_favorite = state
+                .backend
+                .library
+                .is_favorite(&favorite_item)
+                .unwrap_or_default();
             AlbumButton {
                 state,
                 album: album.clone(),
@@ -155,6 +163,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
                 menu_opened: state.main_view.button_menu == Some(index),
                 is_favorite,
                 highlighted: highlighted_album_title
+                    .as_ref()
                     .map(|t| t == album.title.as_ref())
                     .unwrap_or_default(),
             }
@@ -162,18 +171,20 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
         })
         .collect();
 
-    let highlighted_index = state.player_state.as_ref().and_then(|p| {
-        if let chilen_backend::playback::QueueSource::Artist { name: a } = &p.queue_source
-            && a == artist.name.as_ref()
-        {
-            p.real_track_index(p.position)
-        } else {
-            None
-        }
-    });
+    let highlighted_index = match state.backend.player.queue_source() {
+        QueueSource::Artist { name } if name == artist.name.as_ref() => state
+            .backend
+            .player
+            .real_track_index(state.backend.player.queue_position()),
+        _ => None,
+    };
     let track_buttons = artist.tracks.iter().enumerate().map(|(index, track)| {
         let favorite_item: LibraryItem = track.clone().into();
-        let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+        let is_favorite = state
+            .backend
+            .library
+            .is_favorite(&favorite_item)
+            .unwrap_or_default();
         TrackButton {
             state,
             track: track.clone(),

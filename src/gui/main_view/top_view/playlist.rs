@@ -1,6 +1,9 @@
 use std::{ops::Not, sync::Arc};
 
-use chilen_backend::music_lib::{LibraryItem, Playlist, is_favorite};
+use chilen_backend::{
+    music_lib::{LibraryItem, Playlist},
+    playback::QueueSource,
+};
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
 use iced_widget::{column, container, responsive, row, text};
@@ -39,7 +42,11 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
         let cover_size = (size.width.min(size.height) / 3.0).clamp(MIN_COVER_SIZE, MAX_COVER_SIZE);
 
         let cover = CoverImage {
-            image_path: playlist_cloned.cover.cover().ok(),
+            image_path: state
+                .backend
+                .covers
+                .fetch(&playlist_cloned)
+                .map(|c| c.cover),
             icon: *icons::LIBRARY_MUSIC,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -87,7 +94,11 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
     let buttons = {
         let playlist = playlist.clone();
         let favorite_item = playlist.clone().into();
-        let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+        let is_favorite = state
+            .backend
+            .library
+            .is_favorite(&favorite_item)
+            .unwrap_or_default();
 
         let play_no_shuffle = playlist.tracks.is_empty().not().then_some(
             playback::Message::PlayPlaylistNoShuffle {
@@ -134,15 +145,12 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
         })
     };
 
-    let highlighted_index = state.player_state.as_ref().and_then(|p| {
-        if let chilen_backend::playback::QueueSource::Playlist { name: pl_name } = &p.queue_source
-            && pl_name == playlist.name.as_ref()
-        {
-            p.real_track_index(p.position)
-        } else {
-            None
+    let highlighted_index = match state.backend.player.queue_source() {
+        QueueSource::Playlist { name } if name == playlist.name.as_ref() => {
+            state.backend.player.real_queue_index()
         }
-    });
+        _ => None,
+    };
     let playlist_cloned = playlist.clone();
     let track_buttons: Vec<_> = playlist
         .tracks
@@ -150,7 +158,11 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
         .enumerate()
         .map(move |(index, track)| {
             let favorite_item: LibraryItem = track.clone().into();
-            let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+            let is_favorite = state
+                .backend
+                .library
+                .is_favorite(&favorite_item)
+                .unwrap_or_default();
             TrackButton {
                 state,
                 track: track.clone(),

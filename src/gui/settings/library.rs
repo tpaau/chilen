@@ -1,9 +1,6 @@
 use std::path::PathBuf;
 
-use chilen_backend::music_lib::indexer::{
-    CacheMode,
-    covers::{self, CoverResolution},
-};
+use chilen_backend::music_lib::covers::{self, CoverResolution};
 use dirs::home_dir;
 use iced::{Element, Task};
 use iced_core::text::IntoFragment;
@@ -159,45 +156,50 @@ fn library_info<'a>(
                 *icons::MUSIC_NOTE,
                 "Tracks loaded",
                 state
+                    .backend
                     .library
-                    .as_ref()
-                    .map(|l| l.tracks.len().to_string())
+                    .track_count()
+                    .map(|c| c.to_string())
                     .unwrap_or("Unavailable".to_string()),
             ),
             Entry::new(
                 *icons::ALBUM,
                 "Albums loaded",
                 state
+                    .backend
                     .library
-                    .as_ref()
-                    .map(|l| l.albums.len().to_string())
+                    .album_count()
+                    .map(|c| c.to_string())
                     .unwrap_or("Unavailable".to_string()),
             ),
             Entry::new(
                 *icons::ARTIST,
                 "Artists loaded",
                 state
+                    .backend
                     .library
-                    .as_ref()
-                    .map(|l| l.artists.len().to_string())
+                    .artist_count()
+                    .map(|c| c.to_string())
                     .unwrap_or("Unavailable".to_string()),
             ),
             Entry::new(
                 *icons::GENRES,
                 "Genres loaded",
                 state
+                    .backend
                     .library
-                    .as_ref()
-                    .map(|l| l.genres.len().to_string())
+                    .genre_count()
+                    .map(|c| c.to_string())
                     .unwrap_or("Unavailable".to_string()),
             ),
             Entry::new(
                 *icons::SCHEDULE,
                 "Total duration",
                 state
+                    .backend
                     .library
-                    .as_ref()
-                    .map(|l| format_long_duration(l.total_duration))
+                    .total_duration()
+                    .map(format_long_duration)
                     .unwrap_or("Unavailable".to_string()),
             ),
         ],
@@ -248,35 +250,7 @@ fn reload_section<'a>(
                     label: "Reload library".into(),
                 },
             )
-            .on_press(library::Message::Reload(CacheMode::UseCache).into()),
-            true,
-        ),
-    )
-}
-
-fn rescan_section<'a>(
-    state: &'a Chilen,
-) -> (
-    Interaction<'a, event_loop::Message>,
-    Element<'a, event_loop::Message>,
-) {
-    (
-        Interaction::NonInteractive,
-        labeled_control(
-            "Rescan library",
-            "Clear the cover cache and reload the music library (slower, but more complete)",
-            &state.theme,
-            button(
-                button::Style::filled(&state.theme, Accent::Secondary),
-                button::Content::Full {
-                    icon: Icon::Text {
-                        text: icons::RESET_IMAGE.into_fragment(),
-                        font: Some(icons::filled()),
-                    },
-                    label: "Rescan library".into(),
-                },
-            )
-            .on_press(library::Message::Reload(CacheMode::RebuildCache).into()),
+            .on_press(library::Message::Reload.into()),
             true,
         ),
     )
@@ -289,7 +263,6 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             library_info(state),
             value_separators(state),
             reload_section(state),
-            rescan_section(state),
         ],
         &state.theme,
     );
@@ -319,11 +292,15 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             if state.settings.library.cover_resolution != resolution {
                 state.settings.library.cover_resolution = resolution;
             }
+            state.backend.covers.config.set_cover_resolution(resolution);
+            return Task::done(library::Message::PurgeCoverCache.into());
         }
         Message::SetCoverFormat(format) => {
             if state.settings.library.cover_format != format {
                 state.settings.library.cover_format = format;
             }
+            state.backend.covers.config.set_format(format);
+            return Task::done(library::Message::PurgeCoverCache.into());
         }
         Message::PickSourceDirectory => {
             return Task::perform(

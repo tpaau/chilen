@@ -4,7 +4,7 @@ mod value_separators_editor;
 
 use std::{path::PathBuf, sync::Arc};
 
-use chilen_backend::music_lib::{Playlist, Progress, Track};
+use chilen_backend::music_lib::{self, Library, Playlist, Progress, Track};
 use dirs::home_dir;
 use iced::{Element, Length, Task, border::Radius};
 use iced_m3::{theme::ColorScheme, widget::dialog};
@@ -81,7 +81,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
         }
         Message::DeletePlaylist(playlist) => {
             if playlist.tracks.is_empty() {
-                if let Err(e) = chilen_backend::music_lib::delete_playlists(vec![&playlist.name]) {
+                if let Err(e) = state.backend.library.delete_playlists(vec![&playlist.name]) {
                     error!("Couldn't delete playlist: {e}");
                     state.dialog = Dialog::Error(format!("Couldn't delete playlist: {e}"))
                 }
@@ -143,16 +143,19 @@ fn action_button(
     }
 }
 
+fn name_ok(library: &Library, playlist_name: &str) -> bool {
+    matches!(
+        library.find_playlist_by_name(playlist_name),
+        Err(music_lib::Error::UnknownPlaylist(_))
+    )
+}
+
 pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
     match &state.dialog {
         Dialog::None => None,
         Dialog::CreatePlaylist(name) => Some({
             let name_trimmed = name.trim();
-            let name_ok = if let Some(lib) = &state.library {
-                lib.find_playlist_by_name(name_trimmed).is_none()
-            } else {
-                false
-            };
+            let name_ok = name_ok(&state.backend.library, name_trimmed);
 
             let maybe_message = if name_ok {
                 Some(library::Message::CreatePlaylist(name_trimmed.to_string()).into())
@@ -163,7 +166,11 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
             dialog(
                 dialog::Style::new(&state.theme),
                 iced_m3::widget::text_input::<_, Message>(
-                    &state.library.as_ref().unwrap().get_default_playlist_name(),
+                    &state
+                        .backend
+                        .library
+                        .default_playlist_name()
+                        .unwrap_or("New Playlist".to_string()),
                     name,
                     &state.theme,
                 )
@@ -189,17 +196,7 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
                 .unwrap_or(file_name.strip_suffix(".m3u").unwrap_or(&file_name))
                 .trim();
 
-            let name_ok = if let Some(lib) = &state.library {
-                let name = if name_trimmed.is_empty() {
-                    default_name
-                } else {
-                    name_trimmed
-                };
-                lib.find_playlist_by_name(name).is_none()
-            } else {
-                false
-            };
-
+            let name_ok = name_ok(&state.backend.library, name_trimmed);
             let maybe_message = name_ok.then_some(
                 library::Message::ImportPlaylist(
                     if name_trimmed.is_empty() {
@@ -262,13 +259,8 @@ pub fn view<'a>(state: &'a Chilen) -> Option<Element<'a, event_loop::Message>> {
         }),
         Dialog::RenamePlaylist { playlist, name } => Some({
             let name_trimmed = name.trim();
-            let name_ok = !name_trimmed.is_empty()
-                && if let Some(lib) = &state.library {
-                    lib.find_playlist_by_name(name_trimmed).is_none()
-                } else {
-                    true
-                };
 
+            let name_ok = name_ok(&state.backend.library, name_trimmed);
             let maybe_message = name_ok.then_some(
                 library::Message::RenamePlaylist {
                     playlist: playlist.clone(),

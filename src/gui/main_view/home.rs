@@ -44,7 +44,8 @@ fn card_list<'a>(
 }
 
 fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Message> {
-    let (title, cover, icon, info, kind, on_press) = match item {
+    let cover = state.backend.covers.fetch(&item).map(|c| c.cover);
+    let (title, icon, info, kind, on_press) = match item {
         LibraryItem::Track(track) => (
             track
                 .title
@@ -52,7 +53,6 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 .map(|b| b.as_ref())
                 .unwrap_or("Track")
                 .to_string(),
-            track.cover.cover(),
             *icons::MUSIC_NOTE,
             {
                 let mut info = Vec::new();
@@ -69,7 +69,6 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
         ),
         LibraryItem::Playlist(playlist) => (
             playlist.name.clone().into_string(),
-            playlist.cover.cover(),
             *icons::LIBRARY_MUSIC,
             vec![
                 format_playlist_track_count(playlist.tracks.len()),
@@ -81,7 +80,6 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
         ),
         LibraryItem::Album(album) => (
             album.title.clone().into_string(),
-            album.cover.cover(),
             *icons::ALBUM,
             vec![
                 format_album_track_count(album.tracks.len()),
@@ -92,7 +90,6 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
         ),
         LibraryItem::Artist(artist) => (
             artist.name.clone().into_string(),
-            artist.cover.cover(),
             *icons::ARTIST,
             vec![
                 format_album_count(artist.albums.len()),
@@ -103,7 +100,6 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
         ),
         LibraryItem::Genre(genre) => (
             genre.name.clone().into_string(),
-            genre.cover.cover(),
             *icons::GENRES,
             vec![
                 format_artist_count(genre.artists.len()),
@@ -118,7 +114,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
     let rounding = ROUNDING_LARGE;
 
     let cover = CoverImage {
-        image_path: cover.ok(),
+        image_path: cover,
         icon,
         icon_size: cover_size / 2.0,
         icon_color: state.theme.on_surface_variant(),
@@ -262,13 +258,13 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             .into(),
         );
 
-        let playlist_text = if let Some(lib) = &state.library
-            && !lib.playlists.is_empty()
+        let playlist_text = if let Ok(count) = &state.backend.library.playlist_count()
+            && *count != 0
         {
-            if lib.playlists.len() == 1 {
+            if *count == 1 {
                 "Explore your 1 playlist".to_string()
             } else {
-                format!("Explore your {} playlists", lib.playlists.len())
+                format!("Explore your {} playlists", count)
             }
         } else {
             "No playlists yet!".to_string()

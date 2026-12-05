@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use chilen_backend::{
-    music_lib::{LibraryItem, is_favorite},
-    playback::LoopState,
+    music_lib::LibraryItem,
+    playback::{LoopState, PlaybackState, ShuffleState},
 };
 use iced::{Alignment, Element, Length};
 use iced_core::text::IntoFragment;
@@ -38,9 +38,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     let cover = container(responsive(|size| {
         let cover_size = size.width;
         let image_path = state
-            .player_state
-            .as_ref()
-            .and_then(|s| s.current().and_then(|track| track.cover.cover().ok()));
+            .backend
+            .player
+            .current()
+            .and_then(|t| state.backend.covers.fetch(t).map(|c| c.cover));
 
         CoverImage {
             image_path,
@@ -57,7 +58,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     }))
     .height(Length::Shrink);
 
-    let current_track = state.player_state.as_ref().and_then(|p| p.current());
+    let current_track = state.backend.player.current();
     let title = if let Some(track) = current_track.as_ref() {
         track
             .title
@@ -79,11 +80,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     let artists: Element<'_, Message> = if let Some(track) = current_track.as_ref()
         && let Some(artists) = &track.artists
         && !artists.is_empty()
-        && let Some(lib) = state.library.as_ref()
+        && state.backend.library.is_initialized()
     {
         let artists: Vec<_> = artists
             .into_iter()
-            .filter_map(|a| lib.find_artist(a))
+            .filter_map(|a| state.backend.library.find_artist(a).ok())
             .map(|a| {
                 mouse_area(
                     text(a.name.clone().into_string())
@@ -154,9 +155,9 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
     let album: Element<'_, Message> = if let Some(track) = current_track.as_ref()
         && let Some(album) = &track.album
-        && let Some(lib) = state.library.as_ref()
+        && state.backend.library.is_initialized()
     {
-        let album = lib.find_album(album);
+        let album = state.backend.library.find_album(album);
 
         let area = mouse_area(
             text(
@@ -172,13 +173,13 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         .interaction(iced::mouse::Interaction::Pointer);
 
         match album {
-            Some(album) => area.on_press(
+            Ok(album) => area.on_press(
                 main_view::Message::TopView(top_view::Message::Navigate(TopView::Album(
                     album.clone(),
                 )))
                 .into(),
             ),
-            None => area,
+            Err(_) => area,
         }
         .into()
     } else {
@@ -191,9 +192,10 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     let album = marquee(album);
 
     // TODO: Maybe could be moved to the connected button row?
+    let current_track_cloned = current_track.clone();
     let menu_button = MenuButton::new(
         move || {
-            let items = if let Some(track) = current_track {
+            let items = if let Some(track) = &current_track_cloned {
                 vec![
                     menu::Item::Button(menu::button::Button {
                         icon: Some(Icon::Text {
@@ -234,6 +236,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         },
         &state.theme,
         current_track
+            .as_ref()
             .is_some()
             .then_some(playback_view::Message::ToggleMainMenu.into()),
     )
@@ -248,25 +251,15 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
     let max_value = 1000;
 
-    let (player_position, track_duration) = state
-        .player_state
-        .as_ref()
-        .map(|p| {
-            if let Some(track) = p.current() {
-                (p.player_position, Some(track.duration))
-            } else {
-                (p.player_position, None)
-            }
-        })
-        .unwrap_or((Duration::default(), None));
+    let track_duration = state.backend.player.current().map(|t| t.duration);
 
-    let value = if let Some(held) = state.playback_view.seek_slider_value {
+    let value = if let Some(held) = state.playback_view.seek_ratio() {
         (held * max_value as f32) as u32
     } else {
         if let Some(track_duration) = track_duration {
             if track_duration.as_secs_f32() != 0.0 {
-                ((player_position.as_secs_f32() / track_duration.as_secs_f32()) * max_value as f32)
-                    as u32
+                ((state.backend.player.position().as_secs_f32() / track_duration.as_secs_f32())
+                    * max_value as f32) as u32
             } else {
                 0
             }
@@ -294,15 +287,15 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         .map(|d| {
             let duration = state
                 .playback_view
-                .seek_slider_value
+                .seek_ratio()
                 .map(|v| Duration::from_secs_f32(d.as_secs_f32() * v))
-                .unwrap_or(player_position);
+                .unwrap_or(state.backend.player.position());
             format_track_duration(duration)
         })
         .unwrap_or(UNKNOWN_TRACK_DURATION.to_string());
     let (player_pos_color, player_pos_font) = state
         .playback_view
-        .seek_slider_value
+        .seek_ratio()
         .map(|_| (state.theme.on_surface(), font::bold()))
         .unwrap_or((state.theme.on_surface_variant(), font::regular()));
     let track_duration = track_duration
@@ -322,15 +315,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
     let slider_stuff = column![slider, timestamps].spacing(SPACING_SMALLER);
 
-    let play_button_icon = state
-        .player_state
-        .as_ref()
-        .map(|p| match p.playback_state {
-            chilen_backend::playback::PlaybackState::Playing => *icons::PAUSE,
-            chilen_backend::playback::PlaybackState::Paused => *icons::PLAY_ARROW,
-            chilen_backend::playback::PlaybackState::Stopped => *icons::STOP,
-        })
-        .unwrap_or(*icons::STOP);
+    let play_button_icon = match state.backend.player.playback_state() {
+        PlaybackState::Playing => *icons::PAUSE,
+        PlaybackState::Paused => *icons::PLAY_ARROW,
+        PlaybackState::Stopped => *icons::STOP,
+    };
 
     let skip_button_size = {
         let size = iced_m3::widget::button::Size::medium();
@@ -338,10 +327,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     };
     let top_button_row = vec![
         {
-            let message_maybe = state.player_state.as_ref().and_then(|p| {
-                p.can_go_previous()
-                    .then_some(playback_view::Message::Previous.into())
-            });
+            let message_maybe = state
+                .backend
+                .player
+                .can_go_previous()
+                .then_some(playback_view::Message::Previous.into());
             let is_some = message_maybe.is_some();
 
             GroupItem::new(
@@ -358,10 +348,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             )
         },
         {
-            let message_maybe = state.player_state.as_ref().and_then(|p| {
-                p.can_toggle_playing()
-                    .then_some(playback_view::Message::TogglePlaying.into())
-            });
+            let message_maybe = state
+                .backend
+                .player
+                .can_toggle_playing()
+                .then_some(playback_view::Message::TogglePlaying.into());
             let is_some = message_maybe.is_some();
 
             GroupItem::new(
@@ -373,22 +364,17 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                     }),
                 )
                 .size(button::Size::medium().width(Length::Fill))
-                .selected(
-                    state
-                        .player_state
-                        .as_ref()
-                        .map(|p| p.is_playing())
-                        .unwrap_or_default(),
-                )
+                .selected(state.backend.player.playback_state() == PlaybackState::Playing)
                 .on_press_maybe(message_maybe),
                 is_some,
             )
         },
         {
-            let message_maybe = state.player_state.as_ref().and_then(|p| {
-                p.can_go_next()
-                    .then_some(playback_view::Message::Next.into())
-            });
+            let message_maybe = state
+                .backend
+                .player
+                .can_go_next()
+                .then_some(playback_view::Message::Next.into());
             let is_some = message_maybe.is_some();
 
             GroupItem::new(
@@ -407,45 +393,27 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     ];
 
     let connected_buttons = vec![
-        {
-            let (message_maybe, selected) = match state.player_state.as_ref() {
-                Some(state) => (
-                    Some(playback_view::Message::ToggleShuffle.into()),
-                    state.shuffle_enabled(),
-                ),
-                None => (None, false),
-            };
-
-            button_group::connected::Button {
-                content: Content::Icon(Icon::Text {
-                    text: icons::SHUFFLE.into_fragment(),
-                    font: Some(icons::filled()),
-                }),
-                on_press: message_maybe,
-                selected,
-            }
+        button_group::connected::Button {
+            content: Content::Icon(Icon::Text {
+                text: icons::SHUFFLE.into_fragment(),
+                font: Some(icons::filled()),
+            }),
+            on_press: Some(playback_view::Message::ToggleShuffle.into()),
+            selected: state.backend.player.shuffle_state() == ShuffleState::On,
         },
         {
-            let message_maybe = state
-                .player_state
-                .as_ref()
-                .map(|_| playback_view::Message::ToggleLooping.into());
-            let (loop_button_icon, selected) = state
-                .player_state
-                .as_ref()
-                .map(|p| match p.loop_state {
-                    LoopState::Off => (*icons::REPEAT, false),
-                    LoopState::Playlist => (*icons::REPEAT, true),
-                    LoopState::Track => (*icons::REPEAT_ONE, true),
-                })
-                .unwrap_or((*icons::REPEAT, false));
+            let (loop_button_icon, selected) = match state.backend.player.loop_state() {
+                LoopState::Off => (*icons::REPEAT, false),
+                LoopState::Playlist => (*icons::REPEAT, true),
+                LoopState::Track => (*icons::REPEAT_ONE, true),
+            };
 
             button_group::connected::Button {
                 content: button::Content::Icon(Icon::Text {
                     text: loop_button_icon.into_fragment(),
                     font: Some(icons::filled()),
                 }),
-                on_press: message_maybe,
+                on_press: Some(playback_view::Message::ToggleLooping.into()),
                 selected,
             }
         },
@@ -453,7 +421,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
             let favorite_item: Option<LibraryItem> = current_track.map(|t| t.clone().into());
             let is_favorite = favorite_item
                 .as_ref()
-                .map(|f| is_favorite(f).unwrap_or_default())
+                .map(|f| state.backend.library.is_favorite(f).unwrap_or_default())
                 .unwrap_or_default();
             let icon_font = match is_favorite {
                 true => icons::filled(),

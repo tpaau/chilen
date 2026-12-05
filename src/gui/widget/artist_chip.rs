@@ -9,25 +9,22 @@ use iced_m3::{
 use iced_widget::{Button, button, row};
 
 use crate::gui::{
-    SPACING_SMALLER,
+    Chilen, SPACING_SMALLER,
     font::{self, bold_text},
     icons,
     widget::cover_image::CoverImage,
 };
 
-pub fn artist_chip<'a, Message: 'a>(
-    theme: &'a impl ColorScheme,
-    artist: Arc<Artist>,
-) -> Button<'a, Message> {
+pub fn artist_chip<'a, Message: 'a>(state: &'a Chilen, artist: Arc<Artist>) -> Button<'a, Message> {
     let thumbnail_size = Length::Fixed(32.0);
     button(
         row![
             CoverImage {
-                image_path: artist.cover.thumbnail().ok(),
+                image_path: state.backend.covers.fetch(&artist).map(|c| c.thumbnail),
                 icon: *icons::ARTIST,
                 icon_size: icons::SIZE_SMALLER,
-                icon_color: theme.on_surface_variant(),
-                container_color: theme.surface_container(),
+                icon_color: state.theme.on_surface_variant(),
+                container_color: state.theme.surface_container(),
                 radius: f32::MAX.into(),
                 opacity: 1.0,
                 width: thumbnail_size,
@@ -40,7 +37,7 @@ pub fn artist_chip<'a, Message: 'a>(
     )
     .padding(Padding::from(SPACING_SMALLER / 2.0).right(SPACING_SMALLER))
     .style(move |_, status| {
-        let state_layer_color = theme.on_surface();
+        let state_layer_color = state.theme.on_surface();
         button::Style {
             background: Some(iced::Background::Color(match status {
                 button::Status::Active => Color::TRANSPARENT,
@@ -52,7 +49,7 @@ pub fn artist_chip<'a, Message: 'a>(
                     state_layer_color.scale_alpha(DISABLED_STATE_LAYER_OPACITY)
                 }
             })),
-            text_color: theme.on_surface(),
+            text_color: state.theme.on_surface(),
             border: Border::default().rounded(f32::MAX),
             ..Default::default()
         }

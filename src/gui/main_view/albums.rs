@@ -1,4 +1,4 @@
-use chilen_backend::music_lib::{LibraryItem, is_favorite};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -23,24 +23,26 @@ use crate::gui::{
 };
 
 pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
-    if let Some(lib) = &state.library
-        && !lib.albums.is_empty()
+    if let Ok(albums) = state.backend.library.albums()
+        && !albums.is_empty()
     {
-        let highlighted_album_title = state.player_state.as_ref().and_then(|p| {
-            if let chilen_backend::playback::QueueSource::Album { title } = &p.queue_source {
-                Some(title)
-            } else {
-                None
-            }
-        });
+        let highlighted_album_title = match state.backend.player.queue_source() {
+            QueueSource::Album { title } => Some(title),
+            _ => None,
+        };
         let content = VirtualList {
-            model: lib.albums.iter().enumerate(),
+            model: albums.into_iter().enumerate(),
             delegate: Box::new(move |(index, album)| {
                 let highlighted = highlighted_album_title
+                    .as_ref()
                     .map(|t| t == album.title.as_ref())
                     .unwrap_or_default();
                 let favorite_item: LibraryItem = album.clone().into();
-                let is_favorite = is_favorite(&favorite_item).unwrap_or_default();
+                let is_favorite = state
+                    .backend
+                    .library
+                    .is_favorite(&favorite_item)
+                    .unwrap_or_default();
                 AlbumButton {
                     state,
                     album: album.clone(),

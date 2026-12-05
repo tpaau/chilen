@@ -14,7 +14,7 @@ mod widget;
 
 use std::sync::{Arc, LazyLock, RwLock};
 
-use chilen_backend::{music_lib::MusicLibrary, playback::PlayerState};
+use chilen_backend::Backend;
 use iced::{
     self, Element, Font,
     futures::channel::mpsc,
@@ -99,8 +99,7 @@ pub fn menu_close<Message>(properties: PressProperties, message: Message) -> Opt
 }
 
 pub struct Chilen {
-    library: Option<Box<MusicLibrary>>,
-    player_state: Option<PlayerState>,
+    backend: Arc<Backend>,
     pub dialog: Dialog,
     loading_state: LoadingState,
     pub theme: Theme,
@@ -113,10 +112,9 @@ pub struct Chilen {
 }
 
 impl Chilen {
-    fn new(settings: Settings) -> Self {
+    fn new(settings: Settings, backend: Arc<Backend>) -> Self {
         let mut state = Self {
-            library: None,
-            player_state: None,
+            backend,
             dialog: Dialog::Loading(None),
             loading_state: LoadingState::default(),
             theme: Theme::default(Mode::Light),
@@ -183,10 +181,10 @@ impl Chilen {
     }
 }
 
-pub fn start(settings: Settings) -> iced::Result {
+pub fn start(settings: Settings, backend: Arc<Backend>) -> iced::Result {
     trace!("Launching GUI");
     let app = iced::application(
-        move || Chilen::new(settings.clone()),
+        move || Chilen::new(settings.clone(), backend.clone()),
         event_loop::update,
         Chilen::view,
     )
