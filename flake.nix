@@ -79,6 +79,7 @@
                 packages = [
                   comet
 
+                  pkgs.cmake
                   pkgs.pkg-config
                   pkgs.alsa-lib # rodio/cpal
                   pkgs.dbus # mpris-server
