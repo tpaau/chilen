@@ -21,6 +21,9 @@ check:
 loc:
 	cloc src/ chilen_widget/src/
 
+fmt:
+	cargo fmt --all
+
 clean-cache:
 	rm -rf ~/.cache/chilen/
 

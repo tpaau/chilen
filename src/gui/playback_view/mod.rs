@@ -201,8 +201,7 @@ pub fn confirm_seek(state: &mut Chilen) {
     let confirmed = match state.backend.player.current() {
         Some(track) if track.duration.as_secs_f32() != 0.0 => {
             state.backend.player.queue_position() == seek.queue_index
-                && (state.backend.player.position().as_secs_f32()
-                    / track.duration.as_secs_f32()
+                && (state.backend.player.position().as_secs_f32() / track.duration.as_secs_f32()
                     - seek.ratio)
                     .abs()
                     <= SEEK_CONFIRM_EPSILON
