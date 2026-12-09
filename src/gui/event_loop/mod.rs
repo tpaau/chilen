@@ -225,10 +225,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
                     _ => state.dialog = crate::gui::dialog::Dialog::Loading(Some(progress)),
                 },
                 chilen_backend::Event::PlayerStateChanged => {
-                    // Keep the queue visibility mask sized to the queue (the old
-                    // `StateInitialized`/`TracksChanged` events did this). Rows past the old
-                    // length start hidden and are revealed by `TrackButtonPoppedIn`.
-                    let len = state.backend.player.tracks().len();
+                    let len = state.backend.player.queue_len();
                     state.playback_view.visible_tracks.resize(len, false);
                     playback_view::confirm_seek(state);
                 }

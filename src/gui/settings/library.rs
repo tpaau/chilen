@@ -293,14 +293,20 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 state.settings.library.cover_resolution = resolution;
             }
             state.backend.covers.config.set_cover_resolution(resolution);
-            return Task::done(library::Message::PurgeCoverCache.into());
+            return Task::batch(vec![
+                Task::done(library::Message::PurgeCoverCache.into()),
+                Task::done(settings::Message::Apply.into()),
+            ]);
         }
         Message::SetCoverFormat(format) => {
             if state.settings.library.cover_format != format {
                 state.settings.library.cover_format = format;
             }
             state.backend.covers.config.set_format(format);
-            return Task::done(library::Message::PurgeCoverCache.into());
+            return Task::batch(vec![
+                Task::done(library::Message::PurgeCoverCache.into()),
+                Task::done(settings::Message::Apply.into()),
+            ]);
         }
         Message::PickSourceDirectory => {
             return Task::perform(
