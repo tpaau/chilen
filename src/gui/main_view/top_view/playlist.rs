@@ -6,7 +6,7 @@ use chilen_backend::{
 };
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
-use iced_widget::{column, container, responsive, row, text};
+use iced_widget::{column, container, responsive, row, space, text};
 
 use crate::gui::{
     Chilen, ROUNDING_LARGE, SPACING_REGULAR, SPACING_SMALLER, dialog,
@@ -15,7 +15,7 @@ use crate::gui::{
     formatter::format_long_duration,
     icons,
     main_view::{
-        self,
+        self, TOOLBAR_OFFSET,
         top_view::{self, MAX_COVER_SIZE, MIN_COVER_SIZE, horizontal_buttons, title},
     },
     widget::{
@@ -226,7 +226,11 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
         .align_x(Alignment::Center)
         .into()
     } else {
-        column(track_buttons).spacing(BUTTON_SPACING).into()
+        column![
+            column(track_buttons).spacing(BUTTON_SPACING),
+            space().height(*TOOLBAR_OFFSET)
+        ]
+        .into()
     };
 
     column![

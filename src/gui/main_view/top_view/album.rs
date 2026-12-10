@@ -15,7 +15,7 @@ use crate::gui::{
     formatter::format_long_duration,
     icons,
     main_view::{
-        self,
+        self, TOOLBAR_OFFSET,
         top_view::{self, MAX_COVER_SIZE, MIN_COVER_SIZE, TopView, horizontal_buttons, title},
     },
     widget::{
@@ -227,7 +227,10 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
         display,
         buttons,
         spacer(state.theme.outline_variant()),
-        column(track_buttons).spacing(BUTTON_SPACING)
+        column![
+            column(track_buttons).spacing(BUTTON_SPACING),
+            space().height(*TOOLBAR_OFFSET)
+        ]
     ]
     .width(Length::Fill)
     .spacing(SPACING_REGULAR)
