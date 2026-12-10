@@ -333,7 +333,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         card_list(
             recent_items
                 .iter()
-                .map(|item| library_item_card(state, item.clone().into())),
+                .map(|item| library_item_card(state, item.clone())),
             &state.theme,
         )
     };

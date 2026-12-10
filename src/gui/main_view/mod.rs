@@ -153,7 +153,7 @@ impl NavStack {
             .iter()
             .filter_map(|view| match view {
                 TopView::Playlist(playlist) => lib
-                    .find_playlist_by_id(playlist.id)
+                    .find_playlist_by_id(playlist.playlist_id())
                     .ok()
                     .map(|p| TopView::Playlist(p.clone())),
                 TopView::Album(album) => lib

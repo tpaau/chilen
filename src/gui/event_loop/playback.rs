@@ -7,7 +7,7 @@ use chilen_backend::{
 use iced::Task;
 use log::error;
 
-use crate::gui::{Chilen, event_loop, persistent_state};
+use crate::gui::{Chilen, event_loop};
 
 #[derive(Clone)]
 pub enum Message {
@@ -195,7 +195,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(album.clone(), Some(initial_position));
-            persistent_state::push_recent(state, album);
         }
         Message::ShuffleAlbum {
             album,
@@ -206,7 +205,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(album.clone(), initial_position);
-            persistent_state::push_recent(state, album);
         }
         Message::PlayAlbumNoShuffle {
             album,
@@ -217,7 +215,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(album.clone(), Some(initial_position));
-            persistent_state::push_recent(state, album);
         }
         Message::PlayArtist {
             artist,
@@ -227,7 +224,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(artist.clone(), Some(initial_position));
-            persistent_state::push_recent(state, artist);
         }
         Message::ShuffleArtist {
             artist,
@@ -238,7 +234,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(artist.clone(), initial_position);
-            persistent_state::push_recent(state, artist);
         }
         Message::PlayArtistNoShuffle {
             artist,
@@ -249,7 +244,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(artist.clone(), Some(initial_position));
-            persistent_state::push_recent(state, artist);
         }
         Message::PlayGenre {
             genre,
@@ -259,7 +253,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(genre.clone(), Some(initial_position));
-            persistent_state::push_recent(state, genre);
         }
         Message::ShuffleGenre {
             genre,
@@ -270,7 +263,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(genre.clone(), initial_position);
-            persistent_state::push_recent(state, genre);
         }
         Message::PlayGenreNoShuffle {
             genre,
@@ -281,7 +273,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(genre.clone(), Some(initial_position));
-            persistent_state::push_recent(state, genre);
         }
         Message::PlayPlaylist {
             playlist,
@@ -291,7 +282,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(playlist.clone(), Some(initial_position));
-            persistent_state::push_recent(state, playlist);
         }
         Message::ShufflePlaylist {
             playlist,
@@ -302,7 +292,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(playlist.clone(), initial_position);
-            persistent_state::push_recent(state, playlist);
         }
         Message::PlayPlaylistNoShuffle {
             playlist,
@@ -313,7 +302,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(playlist.clone(), Some(initial_position));
-            persistent_state::push_recent(state, playlist);
         }
         Message::PlayTrack(track) => {
             let _ = state.backend.player.play_new_queue(

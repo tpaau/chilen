@@ -734,7 +734,7 @@ dependencies = [
 [[package]]
 name = "chilen_backend"
 version = "0.1.0"
-source = "git+https://github.com/Chilen-dev/backend#6a6be001dc33210acaea3ba82eed19972258bd11"
+source = "git+https://github.com/Chilen-dev/backend#ffc62b8a36a24f8ba8d7baeb74638ad6ef4f7061"
 dependencies = [
  "icu",
  "image",

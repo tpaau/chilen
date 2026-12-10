@@ -228,6 +228,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
                     let len = state.backend.player.queue_len();
                     state.playback_view.visible_tracks.resize(len, false);
                     playback_view::confirm_seek(state);
+                    persistent_state::sync_recent_items(state);
                 }
                 chilen_backend::Event::CoverExtracted | chilen_backend::Event::CoverCachePurged => {
                 }

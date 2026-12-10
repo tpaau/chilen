@@ -3,10 +3,14 @@ use std::{
     fs::{File, read_to_string},
     io::{ErrorKind, Write},
     path::PathBuf,
-    sync::{Arc, LazyLock},
+    sync::LazyLock,
+    time::SystemTime,
 };
 
-use chilen_backend::music_lib::{Album, Artist, Genre, Library, LibraryItem, Playlist, TrackId};
+use chilen_backend::{
+    music_lib::{Library, LibraryItem, TrackId},
+    playback::QueueSource,
+};
 use jiff::Timestamp;
 use log::{debug, error, trace, warn};
 use rand::seq::SliceRandom;
@@ -26,98 +30,6 @@ static STATE_FILE: LazyLock<PathBuf> = LazyLock::new(|| {
     data_dir
 });
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum RecentItem {
-    Playlist(Arc<Playlist>),
-    Album(Arc<Album>),
-    Artist(Arc<Artist>),
-    Genre(Arc<Genre>),
-}
-
-impl From<Arc<Playlist>> for RecentItem {
-    fn from(value: Arc<Playlist>) -> Self {
-        Self::Playlist(value)
-    }
-}
-
-impl From<Arc<Album>> for RecentItem {
-    fn from(value: Arc<Album>) -> Self {
-        Self::Album(value)
-    }
-}
-
-impl From<Arc<Artist>> for RecentItem {
-    fn from(value: Arc<Artist>) -> Self {
-        Self::Artist(value)
-    }
-}
-
-impl From<Arc<Genre>> for RecentItem {
-    fn from(value: Arc<Genre>) -> Self {
-        Self::Genre(value)
-    }
-}
-
-impl From<RecentItem> for LibraryItem {
-    fn from(value: RecentItem) -> Self {
-        match value {
-            RecentItem::Playlist(playlist) => playlist.into(),
-            RecentItem::Album(album) => album.into(),
-            RecentItem::Artist(artist) => artist.into(),
-            RecentItem::Genre(genre) => genre.into(),
-        }
-    }
-}
-
-trait Storable<T>: Sized {
-    fn from_stored(lib: &Library, stored: T) -> Option<Self>;
-    fn reload(self, lib: &Library) -> Option<Self>;
-}
-
-impl Storable<RecentItemStored> for RecentItem {
-    fn from_stored(lib: &Library, stored: RecentItemStored) -> Option<Self> {
-        match stored {
-            RecentItemStored::Playlist(name) => {
-                lib.find_playlist_by_name(&name).ok().map(Self::Playlist)
-            }
-            RecentItemStored::Album(title) => lib.find_album(&title).ok().map(Self::Album),
-            RecentItemStored::Artist(name) => lib.find_artist(&name).ok().map(Self::Artist),
-            RecentItemStored::Genre(name) => lib.find_genre(&name).ok().map(Self::Genre),
-        }
-    }
-
-    fn reload(self, lib: &Library) -> Option<Self> {
-        match self {
-            RecentItem::Playlist(playlist) => lib
-                .find_playlist_by_id(playlist.id)
-                .ok()
-                .map(Self::Playlist),
-            RecentItem::Album(album) => lib.find_album(&album.title).ok().map(Self::Album),
-            RecentItem::Artist(artist) => lib.find_artist(&artist.name).ok().map(Self::Artist),
-            RecentItem::Genre(genre) => lib.find_genre(&genre.name).ok().map(Self::Genre),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-enum RecentItemStored {
-    Playlist(String),
-    Album(String),
-    Artist(String),
-    Genre(String),
-}
-
-impl From<RecentItem> for RecentItemStored {
-    fn from(value: RecentItem) -> Self {
-        match value {
-            RecentItem::Playlist(playlist) => Self::Playlist(playlist.name.clone().into_string()),
-            RecentItem::Album(album) => Self::Album(album.title.clone().into_string()),
-            RecentItem::Artist(artist) => Self::Artist(artist.name.clone().into_string()),
-            RecentItem::Genre(genre) => Self::Genre(genre.name.clone().into_string()),
-        }
-    }
-}
-
 #[derive(Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 enum LibraryItemStored {
     Track(TrackId),
@@ -125,33 +37,6 @@ enum LibraryItemStored {
     Album(String),
     Artist(String),
     Genre(String),
-}
-
-impl Storable<LibraryItemStored> for LibraryItem {
-    fn from_stored(lib: &Library, stored: LibraryItemStored) -> Option<Self> {
-        match stored {
-            LibraryItemStored::Track(id) => lib.find_track_by_id(id).ok().map(Self::Track),
-            LibraryItemStored::Playlist(name) => {
-                lib.find_playlist_by_name(&name).ok().map(Self::Playlist)
-            }
-            LibraryItemStored::Album(title) => lib.find_album(&title).ok().map(Self::Album),
-            LibraryItemStored::Artist(name) => lib.find_artist(&name).ok().map(Self::Artist),
-            LibraryItemStored::Genre(name) => lib.find_genre(&name).ok().map(Self::Genre),
-        }
-    }
-
-    fn reload(self, lib: &Library) -> Option<Self> {
-        match self {
-            Self::Track(track) => lib.find_track_by_id(track.track_id()).ok().map(Self::Track),
-            Self::Playlist(playlist) => lib
-                .find_playlist_by_id(playlist.id)
-                .ok()
-                .map(Self::Playlist),
-            Self::Album(album) => lib.find_album(&album.title).ok().map(Self::Album),
-            Self::Artist(artist) => lib.find_artist(&artist.name).ok().map(Self::Artist),
-            Self::Genre(genre) => lib.find_genre(&genre.name).ok().map(Self::Genre),
-        }
-    }
 }
 
 impl From<LibraryItem> for LibraryItemStored {
@@ -191,7 +76,13 @@ impl From<RecentFavorite> for RecentFavoriteStored {
 pub struct State {
     pub sidebar_opened: bool,
     pub playback_tab: playback_view::Tab,
-    recent_items: Vec<RecentItem>,
+    /// Recently played cards, rebuilt from the backend's statistics (runtime only).
+    recent_items: Vec<LibraryItem>,
+    /// The queue source [`Self::recent_items`] was last rebuilt for: a difference means
+    /// a new queue start happened. [`None`] until the first library load baselines it.
+    recent_source: Option<QueueSource>,
+    /// Whether the stored favorites were restored from disk after the first library load.
+    favorites_restored: bool,
     tracked_favorites: Vec<RecentFavorite>,
     shown_favorites: Vec<RecentFavorite>,
 }
@@ -202,6 +93,8 @@ impl Default for State {
             sidebar_opened: true,
             playback_tab: playback_view::Tab::default(),
             recent_items: Vec::new(),
+            recent_source: None,
+            favorites_restored: false,
             tracked_favorites: Vec::new(),
             shown_favorites: Vec::new(),
         }
@@ -212,7 +105,6 @@ impl Default for State {
 struct StoredState {
     sidebar_opened: bool,
     playback_tab: playback_view::Tab,
-    recent_items: Vec<RecentItemStored>,
     tracked_favorites: Vec<RecentFavoriteStored>,
 }
 
@@ -221,7 +113,6 @@ impl From<State> for StoredState {
         Self {
             sidebar_opened: value.sidebar_opened,
             playback_tab: value.playback_tab,
-            recent_items: value.recent_items.into_iter().map(|i| i.into()).collect(),
             tracked_favorites: value
                 .tracked_favorites
                 .into_iter()
@@ -238,20 +129,8 @@ impl State {
         Self {
             sidebar_opened: stored.sidebar_opened,
             playback_tab: stored.playback_tab,
-            recent_items: Vec::new(),
-            tracked_favorites: Vec::new(),
-            shown_favorites: Vec::new(),
+            ..Self::default()
         }
-    }
-
-    fn restore_recent_items(&mut self, lib: &Library, items: Vec<RecentItemStored>) {
-        trace!("Restoring recently played items");
-
-        self.recent_items = items
-            .into_iter()
-            .flat_map(|i| RecentItem::from_stored(lib, i))
-            .take(Self::MAX_RECENT_ITEMS)
-            .collect();
     }
 
     fn restore_tracked_favorites(&mut self, lib: &Library, items: Vec<RecentFavoriteStored>) {
@@ -354,12 +233,6 @@ impl State {
         }
     }
 
-    fn refresh_recent_items(&mut self, lib: &Library) {
-        trace!("Reloading the persistent state");
-        let items = std::mem::take(&mut self.recent_items);
-        self.recent_items = items.into_iter().flat_map(|i| i.reload(lib)).collect();
-    }
-
     pub(super) fn save(self) -> Result<(), String> {
         let state: StoredState = self.into();
         let data = match serde_json::to_string_pretty(&state) {
@@ -409,7 +282,7 @@ impl State {
         Ok(State::from_stored(stored_state))
     }
 
-    pub fn recent_items(&self) -> &Vec<RecentItem> {
+    pub fn recent_items(&self) -> &Vec<LibraryItem> {
         &self.recent_items
     }
 
@@ -426,40 +299,34 @@ pub fn library_loaded(state: &mut Chilen) {
         return;
     }
 
-    if state.persistent.recent_items.is_empty() {
-        let data = match read_to_string(STATE_FILE.clone()) {
-            Ok(data) => data,
-            Err(e) => {
-                if e.kind() == ErrorKind::NotFound {
-                    warn!(
-                        "Failed to load app state because the state file was not found. This is normal if the app state hasn't been modified yet."
+    if !state.persistent.favorites_restored {
+        match read_to_string(STATE_FILE.clone()) {
+            Ok(data) => match serde_json::from_str::<StoredState>(&data) {
+                Ok(stored) => {
+                    state.persistent.restore_tracked_favorites(
+                        &state.backend.library,
+                        stored.tracked_favorites,
                     );
-                } else {
-                    error!("Failed to load app state: {e}");
+                    state.persistent.refresh_shown_favorites();
+                    state.persistent.favorites_restored = true;
                 }
-                return;
+                Err(e) => {
+                    error!("Failed to deserialize app state: {e}");
+                    return;
+                }
+            },
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                warn!(
+                    "Failed to load app state because the state file was not found. This is normal if the app state hasn't been modified yet."
+                );
+                state.persistent.favorites_restored = true;
             }
-        };
-
-        let stored_state: StoredState = match serde_json::from_str(&data) {
-            Ok(state) => state,
             Err(e) => {
-                error!("Failed to deserialize app state: {e}");
+                error!("Failed to load app state: {e}");
                 return;
             }
-        };
-
-        state
-            .persistent
-            .restore_recent_items(&state.backend.library, stored_state.recent_items);
-        state
-            .persistent
-            .restore_tracked_favorites(&state.backend.library, stored_state.tracked_favorites);
-        state.persistent.refresh_shown_favorites();
+        }
     } else {
-        state
-            .persistent
-            .refresh_recent_items(&state.backend.library);
         state
             .persistent
             .sync_tracked_favorites(&state.backend.library);
@@ -467,23 +334,65 @@ pub fn library_loaded(state: &mut Chilen) {
             .persistent
             .repair_shown_favorites(&state.backend.library);
     }
+
+    refresh_recent_items(state);
+    state.persistent.recent_source = Some(state.backend.player.queue_source());
     state.save_persistent();
 }
 
-pub fn push_recent(state: &mut Chilen, item: impl Into<RecentItem>) {
-    let item = item.into();
+/// Rebuilds the cached recently played cards from the backend's statistics.
+///
+/// Queue-start events are the source of truth: only playlist/album/artist/genre
+/// sources become cards, newest first, deduplicated, capped at [`State::MAX_RECENT_ITEMS`].
+/// Resolving against the live library drops anything that no longer exists.
+pub(super) fn refresh_recent_items(state: &mut Chilen) {
+    let events = state
+        .backend
+        .statistics
+        .queue_events_between(SystemTime::UNIX_EPOCH, SystemTime::now());
+    let library = &state.backend.library;
 
-    if let Some(index) = state
-        .persistent
-        .recent_items
-        .iter()
-        .position(|i| *i == item)
-    {
-        state.persistent.recent_items.remove(index);
-    } else if state.persistent.recent_items.len() == State::MAX_RECENT_ITEMS {
-        state.persistent.recent_items.pop();
+    let mut items: Vec<LibraryItem> = Vec::new();
+    for event in events.iter().rev() {
+        if items.len() == State::MAX_RECENT_ITEMS {
+            break;
+        }
+        let item = match &event.queue {
+            QueueSource::Playlist { id, .. } => library
+                .find_playlist_by_id(*id)
+                .ok()
+                .map(LibraryItem::Playlist),
+            QueueSource::Album { title } => library.find_album(title).ok().map(LibraryItem::Album),
+            QueueSource::Artist { name } => library.find_artist(name).ok().map(LibraryItem::Artist),
+            QueueSource::Genre { name } => library.find_genre(name).ok().map(LibraryItem::Genre),
+            QueueSource::None | QueueSource::Library | QueueSource::Custom { .. } => None,
+        };
+        let Some(item) = item else { continue };
+        if !items.contains(&item) {
+            items.push(item);
+        }
     }
 
-    state.persistent.recent_items.insert(0, item);
-    state.save_persistent();
+    state.persistent.recent_items = items;
+}
+
+/// Rebuilds the recent cache when a new queue start becomes observable.
+pub fn sync_recent_items(state: &mut Chilen) {
+    let Some(baseline) = state.persistent.recent_source.clone() else {
+        return;
+    };
+    let current = state.backend.player.queue_source();
+    if current == baseline {
+        return;
+    }
+
+    let newest = state
+        .backend
+        .statistics
+        .queue_events_between(SystemTime::UNIX_EPOCH, SystemTime::now())
+        .pop();
+    if newest.is_some_and(|event| event.queue == current) {
+        refresh_recent_items(state);
+        state.persistent.recent_source = Some(current);
+    }
 }

@@ -146,7 +146,7 @@ pub(super) fn view<'a>(state: &'a Chilen, playlist: Arc<Playlist>) -> Element<'a
     };
 
     let highlighted_index = match state.backend.player.queue_source() {
-        QueueSource::Playlist { name } if name == playlist.name.as_ref() => {
+        QueueSource::Playlist { id: _, name } if name == playlist.name.as_ref() => {
             state.backend.player.real_queue_index()
         }
         _ => None,

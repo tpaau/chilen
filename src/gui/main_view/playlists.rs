@@ -58,7 +58,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         && !playlists.is_empty()
     {
         let highlighted_name = match state.backend.player.queue_source() {
-            QueueSource::Playlist { name } => Some(name),
+            QueueSource::Playlist { id: _, name } => Some(name),
             _ => None,
         };
 
