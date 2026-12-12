@@ -213,11 +213,15 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<Message> {
                 }
                 chilen_backend::Event::LoadProgressChanged(progress) => match progress {
                     chilen_backend::music_lib::Progress::Done => {
+                        if let Some(started) = state.settings_state.reindex_started.take() {
+                            state.settings_state.last_reindex = Some(started.elapsed());
+                        }
                         if let crate::gui::dialog::Dialog::Loading(_) = state.dialog {
                             state.dialog = crate::gui::dialog::Dialog::None;
                         }
                     }
                     chilen_backend::music_lib::Progress::Failed(error) => {
+                        state.settings_state.reindex_started = None;
                         state.dialog = crate::gui::dialog::Dialog::Error(format!(
                             "Couldn't load the music library: {error}"
                         ))

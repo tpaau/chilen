@@ -124,6 +124,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             }
         }
         Message::Reload => {
+            state.settings_state.reindex_started = Some(std::time::Instant::now());
             state.backend.library.request_indexing();
         }
         Message::PurgeCoverCache => {

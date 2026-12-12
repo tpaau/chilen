@@ -133,6 +133,10 @@ impl From<library::Message> for event_loop::Message {
 pub struct State {
     pub screen: Option<Screen>,
     pub(super) playback: playback::State,
+    /// When the user-triggered library reindex started.
+    pub(super) reindex_started: Option<std::time::Instant>,
+    /// How long the last user-triggered reindex took.
+    pub(super) last_reindex: Option<std::time::Duration>,
     random_shape: RoundedPolygon,
     random_accent: Accent,
 }
@@ -149,6 +153,8 @@ impl Default for State {
             random_shape,
             random_accent,
             playback: playback::State::default(),
+            reindex_started: None,
+            last_reindex: None,
         }
     }
 }
@@ -200,7 +206,7 @@ where
     let content = label_with_description(label, description, theme, enabled);
     row(vec![content, widget.into()])
         .spacing(SPACING_REGULAR)
-        .align_y(Alignment::Center)
+        .align_y(Alignment::Start)
         .into()
 }
 

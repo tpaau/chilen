@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use chilen_backend::music_lib::covers::{self, CoverResolution};
 use dirs::home_dir;
-use iced::{Element, Task};
+use iced::{Alignment, Element, Length, Task};
 use iced_core::text::IntoFragment;
 use iced_m3::{
     theme::{Accent, ColorScheme},
@@ -10,11 +10,11 @@ use iced_m3::{
         Action, button, button_group, card::Interaction, connected_button_group, hybrid_icon::Icon,
     },
 };
-use iced_widget::column;
+use iced_widget::{column, text};
 use log::{error, info, trace};
 
 use crate::gui::{
-    Chilen, SPACING_REGULAR, dialog,
+    Chilen, SPACING_REGULAR, SPACING_SMALLER, dialog,
     event_loop::{self, library},
     font::{self, bold_text},
     formatter::format_long_duration,
@@ -32,6 +32,8 @@ pub enum Message {
     PickSourceDirectory,
     SetSourceDirectory(Option<rfd::FileHandle>),
 }
+
+const ACTION_BUTTON_WIDTH: f32 = 216.0;
 
 fn cover_quality_card<'a>(
     state: &'a Chilen,
@@ -234,23 +236,75 @@ fn reload_section<'a>(
     Interaction<'a, event_loop::Message>,
     Element<'a, event_loop::Message>,
 ) {
+    let label = if state.settings_state.reindex_started.is_some() {
+        "Reloading\u{2026}"
+    } else {
+        "Reload library"
+    };
+
+    let reload_button = button(
+        button::Style::filled(&state.theme, Accent::Secondary),
+        button::Content::Full {
+            icon: Icon::Text {
+                text: icons::RESTART_ALT.into_fragment(),
+                font: Some(icons::filled()),
+            },
+            label: label.into(),
+        },
+    )
+    .size(button::Size::medium().width(Length::Fixed(ACTION_BUTTON_WIDTH)))
+    .on_press(library::Message::Reload.into());
+
+    let caption = match state.settings_state.last_reindex {
+        Some(taken) if taken.as_millis() < 100 => format!("(took {}ms)", taken.as_millis()),
+        Some(taken) => format!("(took {:.1}s)", taken.as_secs_f64()),
+        None => "(not measured yet)".to_string(),
+    };
+    let control = column![
+        reload_button,
+        text(caption)
+            .size(font::SIZE_SMALL)
+            .color(state.theme.on_surface_variant())
+    ]
+    .spacing(SPACING_SMALLER)
+    .align_x(Alignment::Center);
+
     (
         Interaction::NonInteractive,
         labeled_control(
             "Reload library",
             "Reload the music library to find new tracks",
             &state.theme,
+            control,
+            true,
+        ),
+    )
+}
+
+fn purge_cover_card<'a>(
+    state: &'a Chilen,
+) -> (
+    Interaction<'a, event_loop::Message>,
+    Element<'a, event_loop::Message>,
+) {
+    (
+        Interaction::NonInteractive,
+        labeled_control(
+            "Purge cover cache",
+            "Delete every cached cover image. Covers are re-extracted on demand the next time they are displayed.",
+            &state.theme,
             button(
                 button::Style::filled(&state.theme, Accent::Secondary),
                 button::Content::Full {
                     icon: Icon::Text {
-                        text: icons::RESTART_ALT.into_fragment(),
+                        text: icons::DELETE.into_fragment(),
                         font: Some(icons::filled()),
                     },
-                    label: "Reload library".into(),
+                    label: "Purge".into(),
                 },
             )
-            .on_press(library::Message::Reload.into()),
+            .size(button::Size::medium().width(Length::Fixed(ACTION_BUTTON_WIDTH)))
+            .on_press(library::Message::PurgeCoverCache.into()),
             true,
         ),
     )
@@ -272,7 +326,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, event_loop::Message> {
             .size(font::SIZE_LARGER)
             .color(state.theme.on_surface()),
         card_column(
-            vec![cover_quality_card(state), cover_format_card(state)],
+            vec![
+                cover_quality_card(state),
+                cover_format_card(state),
+                purge_cover_card(state),
+            ],
             &state.theme
         )
     ]
