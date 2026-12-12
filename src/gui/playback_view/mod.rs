@@ -145,14 +145,14 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state.backend.player.play(Some(index));
         }
         Message::TrackButtonPoppedIn(index) => {
-            if index < state.playback_view.visible_tracks.len() {
-                state.playback_view.visible_tracks[index] = true;
-            } else {
-                warn!(
-                    "Track index {index} exceeds the range of the virtual list: {}",
-                    state.playback_view.visible_tracks.len()
-                );
+            let visible = &mut state.playback_view.visible_tracks;
+            if index >= visible.len() {
+                // The row fired before the queue-sized resize (startup) or after a
+                // shrink: grow so the flag lands. Entries past the queue length are
+                // never read, and the next resize truncates them.
+                visible.resize(index + 1, false);
             }
+            visible[index] = true;
         }
         Message::TrackButtonPoppedOut(index) => {
             if index < state.playback_view.visible_tracks.len() {
