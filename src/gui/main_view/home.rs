@@ -44,7 +44,7 @@ fn card_list<'a>(
 }
 
 fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Message> {
-    let cover = state.backend.covers.fetch(&item).map(|c| c.cover);
+    let cover = state.backend.covers.fetch_high_res(&item);
     let (title, icon, info, kind, on_press) = match item {
         LibraryItem::Track(track) => (
             track

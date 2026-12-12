@@ -14,7 +14,7 @@ mod widget;
 
 use std::sync::{Arc, LazyLock, RwLock};
 
-use chilen_backend::Backend;
+use chilen_backend::{Backend, music_lib::Track};
 use iced::{
     self, Element, Font,
     futures::channel::mpsc,
@@ -149,6 +149,22 @@ impl Chilen {
 
         self.settings = settings;
         self.theme = theme;
+    }
+
+    /// Which row of `list` the view should mark as playing, or [`None`] when the playing track is not in the list.
+    ///
+    /// `list` is the view's own rendered track list. The returned index is an offset into `list`,
+    /// for lists that cannot contain the same track twice (library tracks, albums, artists, genres,
+    /// favorites): such a list has at most one row for the playing track.
+    ///
+    /// Lists that can contain duplicates (playlists) must not use this: they match the
+    /// current entry's own source key and recorded index instead (see the playlist top view).
+    pub fn playing_row(&self, list: &[Arc<Track>]) -> Option<usize> {
+        let entry = self.backend.player.current_entry()?;
+        list.get(entry.source_index)
+            .is_some_and(|track| track.track_id() == entry.id)
+            .then_some(entry.source_index)
+            .or_else(|| list.iter().position(|track| track.track_id() == entry.id))
     }
 
     fn view(state: &Chilen) -> Element<'_, Message> {

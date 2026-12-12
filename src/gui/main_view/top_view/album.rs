@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chilen_backend::{
     music_lib::{Album, LibraryItem},
-    playback::QueueSource,
+    playback::{Queue, QueueKeyed},
 };
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
@@ -64,7 +64,7 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
         }
 
         let cover = CoverImage {
-            image_path: state.backend.covers.fetch(&album_cloned).map(|c| c.cover),
+            image_path: state.backend.covers.fetch_high_res(&album_cloned),
             icon: *icons::ALBUM,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -160,16 +160,7 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
         },
     );
 
-    let highlighted_index = match state.backend.player.queue_source() {
-        QueueSource::Album { title } if title == album.title.as_ref() => Some(
-            state
-                .backend
-                .player
-                .real_track_index(state.backend.player.queue_position()),
-        ),
-        _ => None,
-    }
-    .flatten();
+    let playing = state.playing_row(&album.tracks);
 
     let track_buttons = album.tracks.iter().enumerate().map(|(index, track)| {
         let favorite_item: LibraryItem = track.clone().into();
@@ -201,7 +192,13 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
                     }
                     .into(),
                 ),
-                add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
+                add_to_queue: Some(
+                    playback::Message::AppendToQueue(Queue::Custom {
+                        key: album.queue_key(),
+                        tracks: vec![track.clone()],
+                    })
+                    .into(),
+                ),
                 add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
                 details: None,
                 remove: None,
@@ -209,10 +206,7 @@ pub(super) fn view<'a>(state: &'a Chilen, album: Arc<Album>) -> Element<'a, Mess
                     .into(),
             },
             info: track_button::Info::Length,
-            status: if highlighted_index
-                .map(|highlighted| highlighted == index)
-                .unwrap_or_default()
-            {
+            status: if playing == Some(index) {
                 track_button::Status::Playing
             } else {
                 track_button::Status::Idle

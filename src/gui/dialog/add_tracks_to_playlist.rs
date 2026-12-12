@@ -31,7 +31,7 @@ fn playlist_choice<'a>(
         card_style(&state.theme),
         row![
             CoverImage {
-                image_path: state.backend.covers.fetch(&playlist).map(|c| c.thumbnail),
+                image_path: state.backend.covers.fetch_thumbnail(&playlist),
                 icon: *icons::LIBRARY_MUSIC,
                 icon_size: icons::SIZE_LARGE,
                 icon_color: state.theme.on_surface_variant(),

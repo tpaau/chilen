@@ -20,7 +20,7 @@ pub fn artist_chip<'a, Message: 'a>(state: &'a Chilen, artist: Arc<Artist>) -> B
     button(
         row![
             CoverImage {
-                image_path: state.backend.covers.fetch(&artist).map(|c| c.thumbnail),
+                image_path: state.backend.covers.fetch_thumbnail(&artist),
                 icon: *icons::ARTIST,
                 icon_size: icons::SIZE_SMALLER,
                 icon_color: state.theme.on_surface_variant(),

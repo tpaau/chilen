@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chilen_backend::{
     music_lib::{Artist, LibraryItem},
-    playback::QueueSource,
+    playback::{Queue, QueueKeyed, QueueSourceKey},
 };
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
@@ -46,7 +46,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
         };
 
         let cover = CoverImage {
-            image_path: state.backend.covers.fetch(&artist_cloned).map(|c| c.cover),
+            image_path: state.backend.covers.fetch_high_res(&artist_cloned),
             icon: *icons::ARTIST,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -124,7 +124,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
     };
 
     let highlighted_album_title = match state.backend.player.queue_source() {
-        QueueSource::Album { title } => Some(title),
+        QueueSourceKey::Album { title } => Some(title),
         _ => None,
     };
     let album_buttons: Vec<_> = artist
@@ -171,13 +171,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
         })
         .collect();
 
-    let highlighted_index = match state.backend.player.queue_source() {
-        QueueSource::Artist { name } if name == artist.name.as_ref() => state
-            .backend
-            .player
-            .real_track_index(state.backend.player.queue_position()),
-        _ => None,
-    };
+    let playing = state.playing_row(&artist.tracks);
     let track_buttons = artist.tracks.iter().enumerate().map(|(index, track)| {
         let favorite_item: LibraryItem = track.clone().into();
         let is_favorite = state
@@ -208,7 +202,13 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
                     }
                     .into(),
                 ),
-                add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
+                add_to_queue: Some(
+                    playback::Message::AppendToQueue(Queue::Custom {
+                        key: artist.queue_key(),
+                        tracks: vec![track.clone()],
+                    })
+                    .into(),
+                ),
                 add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
                 details: None,
                 remove: None,
@@ -218,10 +218,7 @@ pub(super) fn view<'a>(state: &'a Chilen, artist: Arc<Artist>) -> Element<'a, Me
                 .into(),
             },
             info: track_button::Info::Album,
-            status: if highlighted_index
-                .map(|highlighted| highlighted == index)
-                .unwrap_or_default()
-            {
+            status: if playing == Some(index) {
                 track_button::Status::Playing
             } else {
                 track_button::Status::Idle

@@ -3,7 +3,7 @@ use chilen_widget::virtual_list::VirtualList;
 use iced::Element;
 use iced_core::text::IntoFragment;
 use iced_m3::{theme::ColorScheme, widget::shapes};
-use iced_widget::{center, column, container, stack};
+use iced_widget::{center, column, container, space, stack};
 
 use crate::gui::{
     Chilen, SPACING_SMALL, dialog,
@@ -23,8 +23,13 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
         let position = state.backend.player.queue_position();
 
         let track_buttons: Element<'_, Message> = VirtualList {
-            model: state.backend.player.tracks().into_iter().enumerate(),
-            delegate: Box::new(move |(virtual_index, track)| {
+            model: state.backend.player.track_ids().into_iter().enumerate(),
+            delegate: Box::new(move |(virtual_index, track_id)| {
+                let Ok(track) = state.backend.library.find_track_by_id(track_id) else {
+                    // The library dropped this id between the queue read and now: keep
+                    // the row's height without content.
+                    return space().height(BUTTON_HEIGHT).into();
+                };
                 let favorite_item: LibraryItem = track.clone().into();
                 let is_favorite = state
                     .backend
@@ -48,12 +53,12 @@ pub(super) fn view<'a>(state: &'a Chilen, additional_padding: f32) -> Element<'a
                         toggle_menu: playback_view::Message::ToggleMenu(virtual_index).into(),
                     },
                     info: track_button::Info::Artist,
-                    status: if virtual_index < position {
-                        track_button::Status::Dimmed
-                    } else if virtual_index == position {
-                        track_button::Status::Playing
-                    } else {
-                        track_button::Status::Idle
+                    status: match position {
+                        Some(position) if virtual_index < position => track_button::Status::Dimmed,
+                        Some(position) if virtual_index == position => {
+                            track_button::Status::Playing
+                        }
+                        _ => track_button::Status::Idle,
                     },
                     vibrant: state.settings.appearance.vibrant_widgets,
                     menu_opened: state.playback_view.button_menu == Some(virtual_index),

@@ -1,6 +1,9 @@
 use std::ops::Not;
 
-use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
+use chilen_backend::{
+    music_lib::LibraryItem,
+    playback::{Queue, QueueSourceKey},
+};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -78,8 +81,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         let genre_offset = artist_offset + artists.len();
 
         let playlists = playlists.is_empty().not().then_some({
-            let highlighted_name = match state.backend.player.queue_source() {
-                QueueSource::Playlist { id: _, name } => Some(name),
+            let highlighted_id = match state.backend.player.queue_source() {
+                QueueSourceKey::Playlist(id) => Some(id),
                 _ => None,
             };
 
@@ -130,9 +133,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             .into(),
                             delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                         },
-                        highlighted: highlighted_name
-                            .as_ref()
-                            .map(|name| name.as_str() == playlist.name.as_ref())
+                        highlighted: highlighted_id
+                            .map(|id| id == playlist.playlist_id())
                             .unwrap_or_default(),
                         is_favorite,
                         menu_opened: state.main_view.button_menu == Some(index),
@@ -148,16 +150,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         });
 
         let tracks = tracks.is_empty().not().then_some({
-            // FIX: Won't work that
-            let highlighted_index = match state.backend.player.queue_source() {
-                QueueSource::Custom { label } if label == ALL_FAVORITE_TRACKS_QUEUE_NAME => Some(
-                    state
-                        .backend
-                        .player
-                        .real_track_index(state.backend.player.queue_position()),
-                ),
-                _ => None,
-            };
+            let playing = state.playing_row(&tracks);
 
             VirtualList {
                 model: tracks.into_iter().enumerate(),
@@ -189,7 +182,13 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                                 .into(),
                             ),
                             add_to_queue: Some(
-                                playback::Message::AddTrackToQueue(track.clone()).into(),
+                                playback::Message::AppendToQueue(Queue::Custom {
+                                    key: QueueSourceKey::Custom {
+                                        label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_owned(),
+                                    },
+                                    tracks: vec![track.clone()],
+                                })
+                                .into(),
                             ),
                             add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![
                                 track.clone(),
@@ -201,10 +200,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                                 .into(),
                         },
                         info: track_button::Info::Artist,
-                        status: if highlighted_index
-                            .map(|highlighted| highlighted == Some(index))
-                            .unwrap_or_default()
-                        {
+                        status: if playing == Some(index) {
                             track_button::Status::Playing
                         } else {
                             track_button::Status::Idle
@@ -234,7 +230,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
         let albums = albums.is_empty().not().then_some({
             let highlighted_title = match state.backend.player.queue_source() {
-                QueueSource::Album { title } => Some(title),
+                QueueSourceKey::Album { title } => Some(title),
                 _ => None,
             };
 
@@ -301,7 +297,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
         let artists = artists.is_empty().not().then_some({
             let highlighted_name = match state.backend.player.queue_source() {
-                QueueSource::Artist { name } => Some(name),
+                QueueSourceKey::Artist { name } => Some(name),
                 _ => None,
             };
 
@@ -365,7 +361,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
         let genres = genres.is_empty().not().then_some({
             let highlighted_name = match state.backend.player.queue_source() {
-                QueueSource::Genre { name } => Some(name),
+                QueueSourceKey::Genre { name } => Some(name),
                 _ => None,
             };
 

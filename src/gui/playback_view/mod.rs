@@ -48,7 +48,7 @@ pub enum Tab {
 #[derive(Debug, Clone, Copy)]
 struct PendingSeek {
     ratio: f32,
-    queue_index: usize,
+    queue_index: Option<usize>,
 }
 
 #[derive(Default)]
@@ -110,7 +110,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 let track_duration = state
                     .backend
                     .player
-                    .current()
+                    .current_track()
                     .map(|t| t.duration)
                     .unwrap_or_default();
                 let position = Duration::from_secs_f32(track_duration.as_secs_f32() * ratio);
@@ -132,7 +132,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let ratio = state
                 .backend
                 .player
-                .current()
+                .current_track()
                 .map(|t| t.duration.as_secs_f32())
                 .filter(|secs| *secs != 0.0)
                 .map(|secs| (position.as_secs_f32() / secs).clamp(0.0, 1.0));
@@ -198,7 +198,7 @@ pub fn confirm_seek(state: &mut Chilen) {
         return;
     };
 
-    let confirmed = match state.backend.player.current() {
+    let confirmed = match state.backend.player.current_track() {
         Some(track) if track.duration.as_secs_f32() != 0.0 => {
             state.backend.player.queue_position() == seek.queue_index
                 && (state.backend.player.position().as_secs_f32() / track.duration.as_secs_f32()

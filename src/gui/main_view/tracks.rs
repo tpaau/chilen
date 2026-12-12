@@ -1,4 +1,7 @@
-use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
+use chilen_backend::{
+    music_lib::LibraryItem,
+    playback::{Queue, QueueSourceKey},
+};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length};
 use iced_core::text::IntoFragment;
@@ -23,10 +26,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     if let Ok(tracks) = state.backend.library.tracks()
         && !tracks.is_empty()
     {
-        let highlighted_index = match state.backend.player.queue_source() {
-            QueueSource::Library => state.backend.player.real_queue_index(),
-            _ => None,
-        };
+        let playing = state.playing_row(&tracks);
 
         let content = VirtualList {
             model: tracks.into_iter().enumerate(),
@@ -58,7 +58,11 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             .into(),
                         ),
                         add_to_queue: Some(
-                            playback::Message::AddTrackToQueue(track.clone()).into(),
+                            playback::Message::AppendToQueue(Queue::Custom {
+                                key: QueueSourceKey::Library,
+                                tracks: vec![track.clone()],
+                            })
+                            .into(),
                         ),
                         add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()])
                             .into(),
@@ -67,10 +71,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                         toggle_menu: main_view::Message::ToggleMenu(index).into(),
                     },
                     info: track_button::Info::Artist,
-                    status: if highlighted_index
-                        .map(|highlighted| highlighted == index)
-                        .unwrap_or_default()
-                    {
+                    status: if playing == Some(index) {
                         track_button::Status::Playing
                     } else {
                         track_button::Status::Idle

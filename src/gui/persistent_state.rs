@@ -9,7 +9,7 @@ use std::{
 
 use chilen_backend::{
     music_lib::{Library, LibraryItem, TrackId},
-    playback::QueueSource,
+    playback::QueueSourceKey,
 };
 use jiff::Timestamp;
 use log::{debug, error, trace, warn};
@@ -80,7 +80,7 @@ pub struct State {
     recent_items: Vec<LibraryItem>,
     /// The queue source [`Self::recent_items`] was last rebuilt for: a difference means
     /// a new queue start happened. [`None`] until the first library load baselines it.
-    recent_source: Option<QueueSource>,
+    recent_source: Option<QueueSourceKey>,
     /// Whether the stored favorites were restored from disk after the first library load.
     favorites_restored: bool,
     tracked_favorites: Vec<RecentFavorite>,
@@ -358,14 +358,18 @@ pub(super) fn refresh_recent_items(state: &mut Chilen) {
             break;
         }
         let item = match &event.queue {
-            QueueSource::Playlist { id, .. } => library
+            QueueSourceKey::Playlist(id) => library
                 .find_playlist_by_id(*id)
                 .ok()
                 .map(LibraryItem::Playlist),
-            QueueSource::Album { title } => library.find_album(title).ok().map(LibraryItem::Album),
-            QueueSource::Artist { name } => library.find_artist(name).ok().map(LibraryItem::Artist),
-            QueueSource::Genre { name } => library.find_genre(name).ok().map(LibraryItem::Genre),
-            QueueSource::None | QueueSource::Library | QueueSource::Custom { .. } => None,
+            QueueSourceKey::Album { title } => {
+                library.find_album(title).ok().map(LibraryItem::Album)
+            }
+            QueueSourceKey::Artist { name } => {
+                library.find_artist(name).ok().map(LibraryItem::Artist)
+            }
+            QueueSourceKey::Genre { name } => library.find_genre(name).ok().map(LibraryItem::Genre),
+            QueueSourceKey::None | QueueSourceKey::Library | QueueSourceKey::Custom { .. } => None,
         };
         let Some(item) = item else { continue };
         if !items.contains(&item) {

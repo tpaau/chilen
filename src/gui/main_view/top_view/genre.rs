@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chilen_backend::{
     music_lib::{Genre, LibraryItem},
-    playback::QueueSource,
+    playback::{Queue, QueueKeyed, QueueSourceKey},
 };
 use iced::{Alignment, Element, Length};
 use iced_m3::{theme::ColorScheme, widget::spacer};
@@ -58,7 +58,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
         };
 
         let cover = CoverImage {
-            image_path: state.backend.covers.fetch(&genre_cloned).map(|c| c.cover),
+            image_path: state.backend.covers.fetch_high_res(&genre_cloned),
             icon: *icons::GENRES,
             icon_size: cover_size / 4.0,
             icon_color: state.theme.on_surface_variant(),
@@ -145,7 +145,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
     };
 
     let highlighted_album_title = match state.backend.player.queue_source() {
-        QueueSource::Album { title } => Some(title),
+        QueueSourceKey::Album { title } => Some(title),
         _ => None,
     };
     let album_buttons: Vec<_> = genre
@@ -208,7 +208,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
     );
 
     let highlighted_artist_name = match state.backend.player.queue_source() {
-        QueueSource::Artist { name } => Some(name),
+        QueueSourceKey::Artist { name } => Some(name),
         _ => None,
     };
     let artist_buttons: Vec<_> = genre
@@ -269,12 +269,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
         .spacing(SPACING_REGULAR),
     );
 
-    let highlighted_index = match state.backend.player.queue_source() {
-        QueueSource::Genre { name } if name == genre.name.as_ref() => {
-            state.backend.player.real_queue_index()
-        }
-        _ => None,
-    };
+    let playing = state.playing_row(&genre.tracks);
     let track_buttons = genre.tracks.iter().enumerate().map(|(index, track)| {
         let favorite_item: LibraryItem = track.clone().into();
         let is_favorite = state
@@ -305,7 +300,13 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
                     }
                     .into(),
                 ),
-                add_to_queue: Some(playback::Message::AddTrackToQueue(track.clone()).into()),
+                add_to_queue: Some(
+                    playback::Message::AppendToQueue(Queue::Custom {
+                        key: genre.queue_key(),
+                        tracks: vec![track.clone()],
+                    })
+                    .into(),
+                ),
                 add_to_playlist: dialog::Message::AddTracksToPlaylist(vec![track.clone()]).into(),
                 details: None,
                 remove: None,
@@ -315,10 +316,7 @@ pub(super) fn view<'a>(state: &'a Chilen, genre: Arc<Genre>) -> Element<'a, Mess
                 .into(),
             },
             info: track_button::Info::Artist,
-            status: if highlighted_index
-                .map(|highlighted| highlighted == index)
-                .unwrap_or_default()
-            {
+            status: if playing == Some(index) {
                 track_button::Status::Playing
             } else {
                 track_button::Status::Idle

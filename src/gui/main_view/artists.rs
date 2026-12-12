@@ -1,4 +1,4 @@
-use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSourceKey};
 use chilen_widget::virtual_list::VirtualList;
 use iced::Element;
 use iced_core::text::IntoFragment;
@@ -24,7 +24,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         && !artists.is_empty()
     {
         let highlighted_artist_name = match state.backend.player.queue_source() {
-            QueueSource::Artist { name } => Some(name),
+            QueueSourceKey::Artist { name } => Some(name),
             _ => None,
         };
 

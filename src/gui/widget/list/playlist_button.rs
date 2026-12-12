@@ -217,14 +217,7 @@ where
             ),
         };
         let image_path = (!value.highlighted)
-            .then_some(
-                value
-                    .state
-                    .backend
-                    .covers
-                    .fetch(&value.playlist)
-                    .map(|c| c.thumbnail),
-            )
+            .then_some(value.state.backend.covers.fetch_thumbnail(&value.playlist))
             .flatten();
 
         let cover = CoverImage {

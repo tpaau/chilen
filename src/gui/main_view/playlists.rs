@@ -1,6 +1,6 @@
 use std::ops::Not;
 
-use chilen_backend::{music_lib::LibraryItem, playback::QueueSource};
+use chilen_backend::{music_lib::LibraryItem, playback::QueueSourceKey};
 use chilen_widget::virtual_list::VirtualList;
 use iced::{Element, Length, padding, widget::column};
 use iced_core::text::IntoFragment;
@@ -57,8 +57,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     if let Ok(playlists) = state.backend.library.playlists()
         && !playlists.is_empty()
     {
-        let highlighted_name = match state.backend.player.queue_source() {
-            QueueSource::Playlist { id: _, name } => Some(name),
+        let highlighted_id = match state.backend.player.queue_source() {
+            QueueSourceKey::Playlist(id) => Some(id),
             _ => None,
         };
 
@@ -110,9 +110,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
                             .into(),
                             delete: dialog::Message::DeletePlaylist(playlist.clone()).into(),
                         },
-                        highlighted: highlighted_name
-                            .as_ref()
-                            .map(|name| name.as_str() == playlist.name.as_ref())
+                        highlighted: highlighted_id
+                            .map(|id| id == playlist.playlist_id())
                             .unwrap_or_default(),
                         is_favorite,
                         menu_opened: state.main_view.button_menu == Some(index),

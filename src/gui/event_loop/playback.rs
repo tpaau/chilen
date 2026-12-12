@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use chilen_backend::{
     music_lib::{Album, Artist, Genre, Playlist, Track},
-    playback::{Queue, ShuffleState},
+    playback::{Queue, QueueSourceKey, ShuffleState},
 };
 use iced::Task;
 use log::error;
@@ -15,7 +15,7 @@ pub enum Message {
     PlayAllTracks { initial_position: usize },
     /// Enables shuffling and plays all tracks in the music library.
     ShuffleAllTracks {
-        /// The initial position in the queue. Will be random if let at `None`.
+        /// The initial position in the queue. Random if let at `None`.
         initial_position: Option<usize>,
     },
     /// Disables shuffling and plays all tracks in the music library.
@@ -95,8 +95,8 @@ pub enum Message {
     },
     /// Sets the queue to a single track.
     PlayTrack(Arc<Track>),
-    /// Appends a track to the queue.
-    AddTrackToQueue(Arc<Track>),
+    /// Appends the given queue to the playback queue.
+    AppendToQueue(Queue),
     /// Appends all tracks in the given album to the queue.
     AddAlbumToQueue(Arc<Album>),
     /// Appends all tracks of the given artist to the queue.
@@ -148,7 +148,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 Ok(tracks) => {
                     let _ = state.backend.player.play_new_queue(
                         Queue::Custom {
-                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            key: QueueSourceKey::Custom {
+                                label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            },
                             tracks,
                         },
                         Some(initial_position),
@@ -163,7 +165,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                     let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
                     let _ = state.backend.player.play_new_queue(
                         Queue::Custom {
-                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            key: QueueSourceKey::Custom {
+                                label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            },
                             tracks,
                         },
                         initial_position,
@@ -178,7 +182,9 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                     let _ = state.backend.player.set_shuffle_state(ShuffleState::Off);
                     let _ = state.backend.player.play_new_queue(
                         Queue::Custom {
-                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            key: QueueSourceKey::Custom {
+                                label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                            },
                             tracks,
                         },
                         Some(initial_position),
@@ -194,17 +200,14 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(album.clone(), Some(initial_position));
+                .play_new_queue(album, Some(initial_position));
         }
         Message::ShuffleAlbum {
             album,
             initial_position,
         } => {
             let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
-            let _ = state
-                .backend
-                .player
-                .play_new_queue(album.clone(), initial_position);
+            let _ = state.backend.player.play_new_queue(album, initial_position);
         }
         Message::PlayAlbumNoShuffle {
             album,
@@ -214,7 +217,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(album.clone(), Some(initial_position));
+                .play_new_queue(album, Some(initial_position));
         }
         Message::PlayArtist {
             artist,
@@ -223,7 +226,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(artist.clone(), Some(initial_position));
+                .play_new_queue(artist, Some(initial_position));
         }
         Message::ShuffleArtist {
             artist,
@@ -233,7 +236,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(artist.clone(), initial_position);
+                .play_new_queue(artist, initial_position);
         }
         Message::PlayArtistNoShuffle {
             artist,
@@ -243,7 +246,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(artist.clone(), Some(initial_position));
+                .play_new_queue(artist, Some(initial_position));
         }
         Message::PlayGenre {
             genre,
@@ -252,17 +255,14 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(genre.clone(), Some(initial_position));
+                .play_new_queue(genre, Some(initial_position));
         }
         Message::ShuffleGenre {
             genre,
             initial_position,
         } => {
             let _ = state.backend.player.set_shuffle_state(ShuffleState::On);
-            let _ = state
-                .backend
-                .player
-                .play_new_queue(genre.clone(), initial_position);
+            let _ = state.backend.player.play_new_queue(genre, initial_position);
         }
         Message::PlayGenreNoShuffle {
             genre,
@@ -272,7 +272,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(genre.clone(), Some(initial_position));
+                .play_new_queue(genre, Some(initial_position));
         }
         Message::PlayPlaylist {
             playlist,
@@ -281,7 +281,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(playlist.clone(), Some(initial_position));
+                .play_new_queue(playlist, Some(initial_position));
         }
         Message::ShufflePlaylist {
             playlist,
@@ -291,7 +291,7 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(playlist.clone(), initial_position);
+                .play_new_queue(playlist, initial_position);
         }
         Message::PlayPlaylistNoShuffle {
             playlist,
@@ -301,38 +301,37 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
             let _ = state
                 .backend
                 .player
-                .play_new_queue(playlist.clone(), Some(initial_position));
+                .play_new_queue(playlist, Some(initial_position));
         }
         Message::PlayTrack(track) => {
             let _ = state.backend.player.play_new_queue(
                 Queue::Custom {
-                    label: track
-                        .title
-                        .clone()
-                        .map(|t| t.into_string())
-                        .unwrap_or("Track".to_string()),
+                    key: QueueSourceKey::Custom {
+                        label: track
+                            .title
+                            .clone()
+                            .map(|t| t.into_string())
+                            .unwrap_or("Track".to_string()),
+                    },
                     tracks: vec![track],
                 },
                 None,
             );
         }
-        Message::AddTrackToQueue(track) => {
-            state.backend.player.append_to_queue(vec![track]);
+        Message::AppendToQueue(queue) => {
+            let _ = state.backend.player.append_to_queue(queue);
         }
         Message::AddAlbumToQueue(album) => {
-            state.backend.player.append_to_queue(album.tracks.to_vec());
+            let _ = state.backend.player.append_to_queue(album);
         }
         Message::AddArtistToQueue(artist) => {
-            state.backend.player.append_to_queue(artist.tracks.to_vec());
+            let _ = state.backend.player.append_to_queue(artist);
         }
         Message::AddGenreToQueue(genre) => {
-            state.backend.player.append_to_queue(genre.tracks.to_vec());
+            let _ = state.backend.player.append_to_queue(genre);
         }
         Message::AddPlaylistToQueue(playlist) => {
-            state
-                .backend
-                .player
-                .append_to_queue(playlist.tracks.to_vec());
+            let _ = state.backend.player.append_to_queue(playlist);
         }
     }
     Task::none()

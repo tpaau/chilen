@@ -40,8 +40,8 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
         let image_path = state
             .backend
             .player
-            .current()
-            .and_then(|t| state.backend.covers.fetch(t).map(|c| c.cover));
+            .current_track()
+            .and_then(|t| state.backend.covers.fetch_high_res(t));
 
         CoverImage {
             image_path,
@@ -58,7 +58,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
     }))
     .height(Length::Shrink);
 
-    let current_track = state.backend.player.current();
+    let current_track = state.backend.player.current_track();
     let title = if let Some(track) = current_track.as_ref() {
         track
             .title
@@ -251,7 +251,7 @@ pub fn view<'a>(state: &'a Chilen) -> Element<'a, Message> {
 
     let max_value = 1000;
 
-    let track_duration = state.backend.player.current().map(|t| t.duration);
+    let track_duration = current_track.as_ref().map(|t| t.duration);
 
     let value = if let Some(held) = state.playback_view.seek_ratio() {
         (held * max_value as f32) as u32

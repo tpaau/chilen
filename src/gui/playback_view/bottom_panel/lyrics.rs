@@ -8,7 +8,7 @@ use crate::gui::{
 };
 
 pub(super) fn view<'a>(state: &'a Chilen, lyrics_padding: f32) -> Element<'a, Message> {
-    if let Some(track) = state.backend.player.current() {
+    if let Some(track) = state.backend.player.current_track() {
         crate::gui::widget::lyrics::view(
             &state.theme,
             track.lyrics.clone(),
