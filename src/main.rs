@@ -73,6 +73,12 @@ fn cache_dir() -> PathBuf {
 }
 
 fn main() {
+    // Keep the whole process on one glibc arena so freed pages can be returned; must run before any thread spawns.
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    unsafe {
+        libc::mallopt(libc::M_ARENA_MAX, 1)
+    };
+
     let args = parse_args();
 
     #[cfg(feature = "dev-opts")]

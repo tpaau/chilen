@@ -722,6 +722,7 @@ dependencies = [
  "iced_widget",
  "icu",
  "jiff",
+ "libc",
  "log",
  "open",
  "rand 0.10.3",

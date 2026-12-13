@@ -193,6 +193,24 @@ where
     .into()
 }
 
+fn labeled_control_aligned<'a>(
+    label: impl IntoFragment<'a>,
+    description: impl IntoFragment<'a>,
+    theme: &'a (impl ColorScheme + ?Sized),
+    widget: impl Into<Element<'a, event_loop::Message>>,
+    enabled: bool,
+    align: Alignment,
+) -> Element<'a, event_loop::Message>
+where
+    Message: 'a + Clone,
+{
+    let content = label_with_description(label, description, theme, enabled);
+    row(vec![content, widget.into()])
+        .spacing(SPACING_REGULAR)
+        .align_y(align)
+        .into()
+}
+
 pub(super) fn labeled_control<'a>(
     label: impl IntoFragment<'a>,
     description: impl IntoFragment<'a>,
@@ -203,11 +221,22 @@ pub(super) fn labeled_control<'a>(
 where
     Message: 'a + Clone,
 {
-    let content = label_with_description(label, description, theme, enabled);
-    row(vec![content, widget.into()])
-        .spacing(SPACING_REGULAR)
-        .align_y(Alignment::Start)
-        .into()
+    labeled_control_aligned(label, description, theme, widget, enabled, Alignment::Start)
+}
+
+/// Like [`labeled_control`], but the control is vertically centered against the label
+/// column instead of top-aligned.
+pub(super) fn centered_control<'a>(
+    label: impl IntoFragment<'a>,
+    description: impl IntoFragment<'a>,
+    theme: &'a (impl ColorScheme + ?Sized),
+    widget: impl Into<Element<'a, event_loop::Message>>,
+    enabled: bool,
+) -> Element<'a, event_loop::Message>
+where
+    Message: 'a + Clone,
+{
+    labeled_control_aligned(label, description, theme, widget, enabled, Alignment::Center)
 }
 
 pub(super) fn described_control<'a, Message>(

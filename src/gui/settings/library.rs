@@ -20,8 +20,8 @@ use crate::gui::{
     formatter::format_long_duration,
     icons::{self},
     settings::{
-        self, Entry, Screen, TITLE_CONTENT_SPACE, card_column, label_with_description,
-        labeled_control, table, title,
+        self, Entry, Screen, TITLE_CONTENT_SPACE, card_column, centered_control,
+        label_with_description, labeled_control, table, title,
     },
 };
 
@@ -289,7 +289,7 @@ fn purge_cover_card<'a>(
 ) {
     (
         Interaction::NonInteractive,
-        labeled_control(
+        centered_control(
             "Purge cover cache",
             "Delete every cached cover image. Covers are re-extracted on demand the next time they are displayed.",
             &state.theme,
