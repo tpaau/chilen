@@ -735,10 +735,11 @@ dependencies = [
 [[package]]
 name = "chilen_backend"
 version = "0.1.0"
-source = "git+https://github.com/Chilen-dev/backend#3cb4926a6e427b503781624cfa60b309063fc791"
+source = "git+https://github.com/Chilen-dev/backend#78c27f31dccc4bf7d5778c39694f92f29d23558a"
 dependencies = [
  "icu",
  "image",
+ "libc",
  "lofty",
  "log",
  "lrc_rs",

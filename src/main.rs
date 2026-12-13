@@ -6,7 +6,7 @@ use std::{
     path::PathBuf,
     process::exit,
     sync::{Arc, LazyLock, RwLock},
-    thread::{self, available_parallelism},
+    thread::{self},
     time::Duration,
 };
 
@@ -156,8 +156,7 @@ fn main() {
             thumbnail_resolution: NonZero::new(THUMBNAIL_SIZE).unwrap(),
             cover_resolution: settings.library.cover_resolution,
             format: settings.library.cover_format,
-            filter: covers::CoverFilter::Triangle,
-            max_extraction_threads: available_parallelism().unwrap_or(NonZero::new(1).unwrap()),
+            ..Default::default()
         },
     };
 
