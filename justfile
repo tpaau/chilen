@@ -9,7 +9,7 @@ open-doc:
 
 clippy:
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
-    cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+	cargo clippy --workspace --all-targets --no-default-features -- -D warnings
 
 test:
 	cargo test --workspace
