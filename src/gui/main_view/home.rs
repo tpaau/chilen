@@ -65,7 +65,7 @@ fn library_item_card<'a>(state: &'a Chilen, item: LibraryItem) -> Element<'a, Me
                 info
             },
             "Track".to_string(),
-            playback::Message::PlayTrack(track.clone()).into(),
+            playback::Message::PlayFavoriteTracksFrom(track.clone()).into(),
         ),
         LibraryItem::Playlist(playlist) => (
             playlist.name.clone().into_string(),

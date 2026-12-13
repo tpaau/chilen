@@ -93,8 +93,8 @@ pub enum Message {
         playlist: Arc<Playlist>,
         initial_position: usize,
     },
-    /// Sets the queue to a single track.
-    PlayTrack(Arc<Track>),
+    /// Plays all favorite tracks, starting at `track`.
+    PlayFavoriteTracksFrom(Arc<Track>),
     /// Appends the given queue to the playback queue.
     AppendToQueue(Queue),
     /// Appends all tracks in the given album to the queue.
@@ -193,6 +193,24 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
             }
         }
+        Message::PlayFavoriteTracksFrom(track) => match state.backend.library.favorite_tracks() {
+            Ok(tracks) => {
+                let start = tracks
+                    .iter()
+                    .position(|t| t.track_id() == track.track_id())
+                    .unwrap_or(0);
+                let _ = state.backend.player.play_new_queue(
+                    Queue::Custom {
+                        key: QueueSourceKey::Custom {
+                            label: ALL_FAVORITE_TRACKS_QUEUE_NAME.to_string(),
+                        },
+                        tracks,
+                    },
+                    Some(start),
+                );
+            }
+            Err(_) => error!("{UNLOADED_ERROR_MESSAGE}"),
+        },
         Message::PlayAlbum {
             album,
             initial_position,
@@ -302,21 +320,6 @@ pub fn update(state: &mut Chilen, message: Message) -> Task<event_loop::Message>
                 .backend
                 .player
                 .play_new_queue(playlist, Some(initial_position));
-        }
-        Message::PlayTrack(track) => {
-            let _ = state.backend.player.play_new_queue(
-                Queue::Custom {
-                    key: QueueSourceKey::Custom {
-                        label: track
-                            .title
-                            .clone()
-                            .map(|t| t.into_string())
-                            .unwrap_or("Track".to_string()),
-                    },
-                    tracks: vec![track],
-                },
-                None,
-            );
         }
         Message::AppendToQueue(queue) => {
             let _ = state.backend.player.append_to_queue(queue);
