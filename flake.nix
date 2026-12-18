@@ -54,7 +54,7 @@
               pkg-config
               makeWrapper
             ];
-            buildInputs = [ ];
+            buildInputs = [ pkgs.zstd ];
 
             postInstall = ''
               wrapProgram $out/bin/iced_comet \
